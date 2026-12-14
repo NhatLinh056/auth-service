@@ -3,6 +3,7 @@
 ## Quickstart callback hiển thị trên public (2026-12-14)
 
 - PASS tại máy: helper chọn callback đã đăng ký dùng HTTPS khi Auth Service chạy public; nếu ứng dụng chỉ có callback local thì trả URL ví dụ HTTPS và cờ `isExample`. Auth Service chạy local vẫn cho xem callback local tương ứng. Test mới kiểm tra cả ba trường hợp.
+- Mẫu `.env` dùng chung không còn ép cổng Demo `3001`; mỗi ứng dụng tự cấu hình cổng riêng. Chú thích callback hiển thị theo VI/EN và cho biết URL đang là ví dụ hay URL đã đăng ký.
 - PASS tại máy: frontend build/lint sau khi cập nhật. URL callback Google/Meta dạng `<provider>` được bỏ khỏi checklist; chủ app xem callback chính xác ở Cài đặt đăng nhập khi dùng credential riêng.
 - NOT VERIFIED: server hiện còn tham chiếu asset `index-aTl9mlMl.js`; bản Quickstart mới cần tải JS/CSS và `index.html` build mới lên server rồi kiểm tra trình duyệt.
 

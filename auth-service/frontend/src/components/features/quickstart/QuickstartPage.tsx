@@ -162,12 +162,18 @@ export const QuickstartPage: React.FC<QuickstartPageProps> = ({
   const sdkInstallCmd = `npm install dotenv ${authServiceOrigin}/sdk/auth-service-client-1.1.0.tgz`;
   const sdkInstallLocal = 'npm install dotenv ./auth-service-client-1.1.0.tgz';
 
-  const envSnippet = `PORT=3001
-AUTH_SERVICE_URL=${authServiceOrigin}
+  const callbackHint = redirectIsExample
+    ? (lang === 'vi'
+      ? '# Thay URL ví dụ bằng callback thật của ứng dụng và thêm vào URL quay về được phép.'
+      : '# Replace the example URL with your app callback and add it to allowed return URLs.')
+    : (lang === 'vi'
+      ? '# URL quay về này phải khớp chính xác với URL đã khai báo trong Cài đặt.'
+      : '# This return URL must exactly match the one registered in Settings.');
+
+  const envSnippet = `AUTH_SERVICE_URL=${authServiceOrigin}
 APP_ID=${appIdDisplay}
 APP_TOKEN=${appTokenPlaceholder}
-# Replace the placeholder with your application's actual callback address.
-# It must match Allowed Redirect URIs exactly.
+${callbackHint}
 REDIRECT_URI=${appRedirectUri}`;
 
   const moduleSnippet = `import 'dotenv/config';
