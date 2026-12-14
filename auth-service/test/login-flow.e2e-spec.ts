@@ -49,11 +49,16 @@ describe('Centralized client sign-in on isolated PostgreSQL', () => {
   });
   it('authenticates centrally and exchanges an app-scoped code only once', async () => {
     const flowId = await id();
-    await request(app.getHttpServer()).post(`/auth/flows/${flowId}/password`).send({ email: owner.email, password: 'wrong' }).expect(401);
-    const signed = await request(app.getHttpServer()).post(`/auth/flows/${flowId}/password`).send({ email: owner.email, password: secret }).expect(200);
-    expect((await jwt.verifyAsync(signed.body.accessToken)).type).toBe('platform');
-    expect(signed.headers['cache-control']).toBe('no-store');
-    const redirect = new URL(signed.body.redirectUrl);
+    const signSpy = vi.spyOn(jwt, 'signAsync');
+    try {
+      await request(app.getHttpServer()).post(`/auth/flows/${flowId}/password`).send({ email: owner.email, password: 'wrong' }).expect(401);
+      const signed = await request(app.getHttpServer()).post(`/auth/flows/${flowId}/password`).send({ email: owner.email, password: secret }).expect(200);
+      expect(signSpy).not.toHaveBeenCalled();
+      expect(signed.body.accessToken).toBeUndefined();
+      expect(signed.body.user).toBeUndefined();
+      expect(signed.headers['cache-control']).toBe('no-store');
+      var redirect = new URL(signed.body.redirectUrl);
+    } finally { signSpy.mockRestore(); }
     expect(redirect.origin).toBe('http://localhost:3001'); expect(redirect.searchParams.get('state')).toBe(state);
     expect(redirect.searchParams.has('token')).toBe(false);
     const code = redirect.searchParams.get('code')!;
@@ -67,10 +72,11 @@ describe('Centralized client sign-in on isolated PostgreSQL', () => {
     const token = await jwt.signAsync({ sub: owner.id, type: 'app_user', appId: client.appId });
     await request(app.getHttpServer()).post(`/auth/flows/${await id()}/session`).auth(token, { type: 'bearer' }).send({}).expect(401);
   });
-  it('accepts an explicit platform-session continuation', async () => {
+  it('rejects platform-session SSO continuation fail-closed (403 Forbidden)', async () => {
     const token = await jwt.signAsync({ sub: owner.id, type: 'platform' });
-    const signed = await request(app.getHttpServer()).post(`/auth/flows/${await id()}/session`).auth(token, { type: 'bearer' }).send({}).expect(200);
-    expect(signed.body.user.id).toBe(owner.id);
+    const rejected = await request(app.getHttpServer()).post(`/auth/flows/${await id()}/session`).auth(token, { type: 'bearer' }).send({}).expect(403);
+    expect(rejected.body.redirectUrl).toBeUndefined();
+    expect(rejected.body.accessToken).toBeUndefined();
   });
   it('keeps OAuth email confirmation at Auth and binds it to the Auth browser', async () => {
     const flowId = await id(), code = await pending(flowId, 'flow-oauth-owner', owner.email);
@@ -79,9 +85,11 @@ describe('Centralized client sign-in on isolated PostgreSQL', () => {
     const required = await complete({}).expect(409); expect(required.body.code).toBe('ACCOUNT_LINK_REQUIRED');
     await complete({ password: 'wrong' }).expect(401);
     const result = await complete({ password: secret }).expect(200);
-    expect(result.body.user.id).toBe(owner.id);
+    expect(result.body.accessToken).toBeUndefined();
+    expect(result.body.user).toBeUndefined();
     const finalCode = new URL(result.body.redirectUrl).searchParams.get('code')!;
-    await exchange(finalCode);
+    const exchanged = await exchange(finalCode);
+    expect((await jwt.verifyAsync(exchanged.body.accessToken)).userId).toBe(owner.id);
     await complete({ password: secret }).expect(401);
   });
   it('rejects a client session as OAuth account-link proof', async () => {
@@ -109,8 +117,7 @@ describe('Centralized client sign-in on isolated PostgreSQL', () => {
     } finally { profile.mockRestore(); }
   });
   it('checks current application status when a pending final code is exchanged', async () => {
-    const token = await jwt.signAsync({ sub: owner.id, type: 'platform' });
-    const signed = await request(app.getHttpServer()).post(`/auth/flows/${await id()}/session`).auth(token, { type: 'bearer' }).send({}).expect(200);
+    const signed = await request(app.getHttpServer()).post(`/auth/flows/${await id()}/password`).send({ email: owner.email, password: secret }).expect(200);
     await db.application.update({ where: { id: client.id }, data: { status: 'INACTIVE' } });
     try { await exchange(new URL(signed.body.redirectUrl).searchParams.get('code')!, {}, 403); }
     finally { await db.application.update({ where: { id: client.id }, data: { status: 'ACTIVE' } }); }

@@ -13,6 +13,7 @@ import { UpdateApplicationDto } from './dto/update-application.dto.js';
 
 import { OAuthProvidersService } from '../oauth-providers/oauth-providers.service.js';
 import { validateOAuthRedirectUri } from '../auth/oauth-config-policy.js';
+import { toPublicUserEmail } from '../auth/synthetic-email.js';
 
 @Injectable()
 export class ApplicationsService {
@@ -20,6 +21,17 @@ export class ApplicationsService {
     private readonly prisma: PrismaService,
     private readonly oauthProvidersService: OAuthProvidersService,
   ) {}
+
+  private projectAppOwner<T extends { user?: { email?: string | null } | null }>(app: T): T {
+    if (!app?.user) return app;
+    return {
+      ...app,
+      user: {
+        ...app.user,
+        email: toPublicUserEmail(app.user.email),
+      },
+    };
+  }
 
   /**
    * Sinh mã AppID ngẫu nhiên theo chuẩn định danh bảo mật:
@@ -98,7 +110,7 @@ export class ApplicationsService {
       },
     });
 
-    await this.oauthProvidersService.createDefaultProviders(app.id);
+    await this.oauthProvidersService.createDefaultProviders(app.id, undefined, 'SHARED');
 
     return app;
   }
@@ -111,7 +123,7 @@ export class ApplicationsService {
   async findAll(currentUser: JwtPayload) {
     const where = currentUser.role === Role.ADMIN ? {} : { userId: currentUser.sub };
 
-    return this.prisma.application.findMany({
+    const apps = await this.prisma.application.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -124,6 +136,7 @@ export class ApplicationsService {
         },
       },
     });
+    return apps.map((app) => this.projectAppOwner(app));
   }
 
   /**
@@ -154,7 +167,7 @@ export class ApplicationsService {
       throw new ForbiddenException('Bạn không có quyền truy cập ứng dụng của người khác');
     }
 
-    return application;
+    return this.projectAppOwner(application);
   }
 
   /**
@@ -184,7 +197,7 @@ export class ApplicationsService {
       updateAppDto.allowedRedirectUris.forEach(validateOAuthRedirectUri);
     }
 
-    return this.prisma.application.update({
+    const updated = await this.prisma.application.update({
       where: { id },
       data: {
         ...(updateAppDto.allowedRedirectUris !== undefined && { allowedRedirectUris: [...new Set(updateAppDto.allowedRedirectUris)] }),
@@ -202,6 +215,7 @@ export class ApplicationsService {
         },
       },
     });
+    return this.projectAppOwner(updated);
   }
 
   /**
@@ -220,6 +234,7 @@ export class ApplicationsService {
 
     return appUsers.map((au) => ({
       ...au,
+      email: toPublicUserEmail(au.email),
       provider: au.lastLoginMethod || null,
       lastLoginMethod: au.lastLoginMethod || null,
     }));
@@ -304,7 +319,7 @@ export class ApplicationsService {
 
     const appToken = this.generateAppToken();
 
-    return this.prisma.application.update({
+    const updated = await this.prisma.application.update({
       where: { id },
       data: { appToken },
       include: {
@@ -317,5 +332,6 @@ export class ApplicationsService {
         },
       },
     });
+    return this.projectAppOwner(updated);
   }
 }

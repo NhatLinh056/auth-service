@@ -53,7 +53,7 @@ export const MyTenantPage: React.FC = () => {
             <IconAlertTriangle size={22} />
           </div>
           <h3 className="section-title" style={{ color: 'var(--danger)', margin: '0 0 8px' }}>
-            {vi ? 'Lỗi Tải Dữ Liệu Doanh Nghiệp' : 'Failed to Load Tenant'}
+            {vi ? 'Không thể tải thông tin doanh nghiệp' : 'Could not load organization'}
           </h3>
           <p className="page-subtitle" style={{ margin: '0 auto 16px' }}>
             {error}
@@ -63,7 +63,7 @@ export const MyTenantPage: React.FC = () => {
             className="btn btn-primary btn-sm"
             onClick={loadData}
           >
-            {vi ? 'Thử Lại' : 'Retry'}
+            {vi ? 'Thử lại' : 'Retry'}
           </button>
         </div>
       </div>

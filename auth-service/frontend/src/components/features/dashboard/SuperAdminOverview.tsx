@@ -29,19 +29,19 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <h2 className="card-title">
-              {lang === 'vi' ? 'Quản Trị Hệ Thống' : 'System Governance'}
+              {lang === 'vi' ? 'Quản trị hệ thống' : 'System administration'}
             </h2>
             <span className="badge badge-success">
               <IconCheck size={12} />
-              <span>AppAuth & Central IAM</span>
+              <span>{lang === 'vi' ? 'Đang bảo vệ' : 'Protected'}</span>
             </span>
           </div>
           <p className="card-subtitle">
             {loading
               ? (lang === 'vi' ? 'Đang tải thống kê quản trị...' : 'Loading governance summary...')
               : lang === 'vi'
-              ? `${users.length} tài khoản (${adminUsers.length} Admin) · ${tenantsCount ?? 0} doanh nghiệp · Chặn tự hạ quyền đang bật`
-              : `${users.length} accounts (${adminUsers.length} Admin) · ${tenantsCount ?? 0} tenants · Self-demotion lock active`}
+              ? `${users.length} tài khoản · ${adminUsers.length} quản trị viên · ${tenantsCount ?? 0} doanh nghiệp`
+              : `${users.length} accounts · ${adminUsers.length} admins · ${tenantsCount ?? 0} organizations`}
           </p>
         </div>
       </div>
@@ -53,7 +53,7 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({
           onClick={() => navigate('/console/admin/users')}
           id="superadmin-btn-users"
         >
-          <span>{lang === 'vi' ? 'Người Dùng Toàn Hệ Thống' : 'All Users'}</span>
+          <span>{lang === 'vi' ? 'Người dùng hệ thống' : 'System users'}</span>
         </button>
         <button
           type="button"
@@ -61,7 +61,7 @@ export const SuperAdminOverview: React.FC<SuperAdminOverviewProps> = ({
           onClick={() => navigate('/console/admin/tenants')}
           id="superadmin-btn-tenants"
         >
-          <span>{lang === 'vi' ? 'Tất Cả Doanh Nghiệp' : 'All Tenants'}</span>
+          <span>{lang === 'vi' ? 'Tất cả doanh nghiệp' : 'All organizations'}</span>
         </button>
       </div>
     </div>

@@ -21,8 +21,8 @@ async function bootstrap() {
   logger.log(` [PROJECT 2] Demo Service running on Port ${appConfig.port}`);
   logger.log(` Target Auth Service: ${appConfig.authServiceUrl}`);
   logger.log(` AppID: ${appConfig.appId || '(NOT SET)'}`);
-  logger.log(` Handshake status: http://localhost:${appConfig.port}/status`);
-  logger.log(` Protected illustrative resource: http://localhost:${appConfig.port}/auth/protected`);
+  logger.log(` Handshake status: ${appConfig.publicUrl}/status`);
+  logger.log(` Protected illustrative resource: ${appConfig.publicUrl}/auth/protected`);
   logger.log(`=======================================================`);
 }
 

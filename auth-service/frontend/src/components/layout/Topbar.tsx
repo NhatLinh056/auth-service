@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { StatusPill } from '../common/StatusPill';
 import { IconMenu } from '../common/Icons';
 import { apiClient } from '../../services/api.client';
+import { formatUserIdentifier } from '../../utils/format-user';
 
 interface TopbarProps {
   sidebarCollapsed: boolean;
@@ -36,19 +37,22 @@ export const Topbar: React.FC<TopbarProps> = ({
   const getBreadcrumbs = () => {
     const path = location.pathname;
     const crumbs: Array<{ label: string; to?: string }> = [
-      { label: 'Console', to: '/console/dashboard' },
+      { label: t('nav.console'), to: '/console/dashboard' },
     ];
 
     if (path.startsWith('/console/dashboard')) {
       crumbs.push({ label: t('nav.dashboard') });
     } else if (path.startsWith('/console/applications')) {
       crumbs.push({ label: t('nav.apps'), to: '/console/applications' });
+      if (/^\/console\/applications\/[^/]+/.test(path)) {
+        crumbs.push({ label: lang === 'vi' ? 'Chi tiết ứng dụng' : 'App details' });
+      }
       if (path.includes('/users')) {
-        crumbs.push({ label: 'Users' });
+        crumbs.push({ label: lang === 'vi' ? 'Người dùng ứng dụng' : 'App users' });
       } else if (path.includes('/oauth')) {
-        crumbs.push({ label: 'OAuth' });
+        crumbs.push({ label: lang === 'vi' ? 'Cách đăng nhập' : 'Sign-in methods' });
       } else if (path.includes('/settings')) {
-        crumbs.push({ label: 'Settings' });
+        crumbs.push({ label: lang === 'vi' ? 'Cài đặt' : 'Settings' });
       }
     } else if (path.startsWith('/console/quickstart')) {
       crumbs.push({ label: t('nav.quickstart') });
@@ -71,7 +75,7 @@ export const Topbar: React.FC<TopbarProps> = ({
 
   return (
     <header className="app-topbar" id="app-topbar">
-      {isLoading && <div className="topbar-progress-bar" role="progressbar" aria-label="Loading" />}
+      {isLoading && <div className="topbar-progress-bar" role="progressbar" aria-label={lang === 'vi' ? 'Đang tải' : 'Loading'} />}
       {/* Left: Sidebar Toggle + Dynamic Breadcrumbs */}
       <div className="topbar-left">
         <button
@@ -86,7 +90,7 @@ export const Topbar: React.FC<TopbarProps> = ({
           <IconMenu size={18} />
         </button>
 
-        <nav className="breadcrumbs" aria-label="Breadcrumbs">
+        <nav className="breadcrumbs" aria-label={lang === 'vi' ? 'Đường dẫn trang' : 'Breadcrumbs'}>
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
@@ -125,10 +129,10 @@ export const Topbar: React.FC<TopbarProps> = ({
           <div className="topbar-user" id="topbar-user-badge">
             <div className="topbar-user-info">
               <span className="topbar-user-email" id="topbar-user-email">
-                {user.email}
+                {formatUserIdentifier(user, lang)}
               </span>
               <span className={`topbar-user-role ${isAdmin ? 'role-admin' : ''}`}>
-                {isAdmin ? 'ADMIN' : 'USER'}
+                {isAdmin ? (lang === 'vi' ? 'Quản trị viên' : 'Admin') : (lang === 'vi' ? 'Người dùng' : 'User')}
               </span>
             </div>
 

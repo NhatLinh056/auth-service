@@ -13,23 +13,23 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/auth': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:2410',
         changeOrigin: true,
       },
       '/applications': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:2410',
         changeOrigin: true,
       },
       '/users': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:2410',
         changeOrigin: true,
       },
       '/roles': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:2410',
         changeOrigin: true,
       },
       '/tenants': {
-        target: 'http://localhost:3000',
+        target: 'http://localhost:2410',
         changeOrigin: true,
       },
     },

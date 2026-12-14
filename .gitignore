@@ -72,6 +72,18 @@ env.rar
 **/*.spec.ts
 !auth-service/src/tenants/tenants.service.spec.ts
 !auth-service/src/applications/applications.service.spec.ts
+!auth-service/src/auth/login-flow.service.spec.ts
+!auth-service/src/auth/auth.service.spec.ts
+!auth-service/src/auth/account.controller.spec.ts
+!auth-service/src/auth/platform-oauth.service.spec.ts
+!auth-service/src/auth/platform-oauth-ui.spec.ts
+!auth-service/src/auth/shared-identity.platform.spec.ts
+!auth-service/src/oauth-providers/oauth-providers.service.spec.ts
+!auth-service/src/oauth-providers/oauth-providers.controller.spec.ts
+!auth-service/src/oauth-providers/configuration-policy.spec.ts
+!auth-client/src/nest/auth-nest.spec.ts
+!demo-service/src/auth-client/public-login.spec.ts
+!demo-service/src/demo/demo-auth.integration.spec.ts
 **/test/
 !auth-service/test/
 **/vitest.config*.ts
@@ -87,3 +99,7 @@ auth-service/scripts/
 *.doc
 scratch*
 **/scratch*
+
+# Feature 006 Spec Kit artifacts (durable exception; local .git/info/exclude still takes precedence in this clone)
+!specs/006-central-login-provider-provisioning/
+!specs/006-central-login-provider-provisioning/**

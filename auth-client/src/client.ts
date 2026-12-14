@@ -27,7 +27,7 @@ export interface VerifyServiceResult {
     userId: string;
     user?: {
       id: string;
-      email: string;
+      email: string | null;
       name?: string;
       role: string;
     };
@@ -49,7 +49,9 @@ export interface BeginLoginOptions {
 export interface AppUserProfile {
   id: string;
   userId?: string;
-  email: string;
+  email: string | null;
+  emailVerified?: boolean;
+  emailVerifiedAt?: string | null;
   name?: string;
   role: string;
   appRole: string;

@@ -90,8 +90,8 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
       setShowToken(true);
       showToast(
         lang === 'vi'
-          ? 'Đã sinh lại AppToken mới. Vui lòng cập nhật biến môi trường X-App-Token ở backend microservice.'
-          : 'AppToken regenerated successfully. Update X-App-Token in your backend microservice.',
+          ? 'Đã cấp AppToken mới. Hãy cập nhật APP_TOKEN trên backend ứng dụng để đăng nhập tiếp tục hoạt động.'
+          : 'New AppToken issued. Update APP_TOKEN on your app backend to keep sign-in working.',
         'success'
       );
     } catch (err: any) {
@@ -142,12 +142,12 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              {lang === 'vi' ? 'Thông Tin Định Danh & Kết Nối (API Credentials)' : 'Application API Credentials'}
+              {lang === 'vi' ? 'Khóa kết nối ứng dụng' : 'Application connection keys'}
             </h2>
             <p className="card-subtitle">
               {lang === 'vi'
-                ? 'Thông tin định danh dùng để kết nối và xác thực giữa microservice của bạn và Auth Service.'
-                : 'Credentials used to connect and authenticate between your client service and Auth Service.'}
+                ? 'Backend ứng dụng dùng AppID và AppToken để kết nối Auth Service. Đây không phải Client ID/Secret của Google hoặc Facebook.'
+                : 'Your app backend uses AppID and AppToken to connect to Auth Service. These are separate from Google or Facebook Client ID/Secret.'}
             </p>
           </div>
         </div>
@@ -172,8 +172,8 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
             </div>
             <div className="form-hint">
               {lang === 'vi'
-                ? 'Dùng trong tham số app_id khi bắt đầu luồng đăng nhập OAuth hoặc header X-App-Id.'
-                : 'Used in app_id query parameter when initiating OAuth login or X-App-Id header.'}
+                ? 'Mã định danh ứng dụng. Backend gửi mã này khi bắt đầu đăng nhập qua Auth Service.'
+                : 'Your app identifier. The backend sends it when starting sign-in through Auth Service.'}
             </div>
           </div>
 
@@ -235,8 +235,8 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
 
             <div className="form-hint">
               {lang === 'vi'
-                ? 'Dùng trong header X-App-Token ở backend microservice khi gọi verify token. Tuyệt đối không nhúng token này vào frontend client.'
-                : 'Used in X-App-Token header on your backend microservice. Never expose this secret to frontend clients.'}
+                ? 'Chỉ lưu AppToken ở backend ứng dụng. Không đưa mã này vào giao diện hoặc mã JavaScript trình duyệt.'
+                : 'Keep AppToken on your app backend. Never include it in browser JavaScript.'}
             </div>
           </div>
         </div>
@@ -247,12 +247,12 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
         <div className="card-header">
           <div>
             <h2 className="card-title">
-              {lang === 'vi' ? 'Cài Đặt Ứng Dụng' : 'Application Settings'}
+              {lang === 'vi' ? 'Cài đặt ứng dụng' : 'App settings'}
             </h2>
             <p className="card-subtitle">
               {lang === 'vi'
-                ? 'Cấu hình tên hiển thị, trạng thái hoạt động và danh sách URL được phép chuyển hướng sau xác thực.'
-                : 'Configure application name, operational status, and allowed redirect URIs.'}
+                ? 'Đổi tên, tạm ngừng đăng nhập hoặc khai báo URL quay về ứng dụng.'
+                : 'Change the name, pause sign-in, or add your app return URLs.'}
             </p>
           </div>
         </div>
@@ -261,7 +261,7 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
           {/* App Name */}
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" htmlFor="app-settings-name">
-              {lang === 'vi' ? 'Tên Ứng Dụng' : 'Application Name'}
+              {lang === 'vi' ? 'Tên ứng dụng' : 'App name'}
             </label>
             <input
               type="text"
@@ -277,7 +277,7 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
           {/* Status Dropdown */}
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" htmlFor="app-settings-status">
-              {lang === 'vi' ? 'Trạng Thái Hoạt Động' : 'Operational Status'}
+              {lang === 'vi' ? 'Trạng thái ứng dụng' : 'App status'}
             </label>
             <select
               id="app-settings-status"
@@ -286,20 +286,20 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
               onChange={(e) => setStatusInput(e.target.value as ApplicationStatus)}
               style={{ maxWidth: 280 }}
             >
-              <option value="ACTIVE">{lang === 'vi' ? 'ACTIVE (Đang hoạt động)' : 'ACTIVE (Operational)'}</option>
-              <option value="INACTIVE">{lang === 'vi' ? 'INACTIVE (Tạm ngừng kích hoạt)' : 'INACTIVE (Suspended)'}</option>
+              <option value="ACTIVE">{lang === 'vi' ? 'Đang hoạt động' : 'Active'}</option>
+              <option value="INACTIVE">{lang === 'vi' ? 'Tạm ngừng' : 'Paused'}</option>
             </select>
             <div className="form-hint">
               {lang === 'vi'
-                ? 'Khi chuyển sang INACTIVE: chặn các lượt đăng nhập mới qua ứng dụng này.'
-                : 'When set to INACTIVE: new sign-ins through this application will be blocked.'}
+                ? 'Tạm ngừng sẽ chặn lượt đăng nhập mới vào ứng dụng này.'
+                : 'Pausing blocks new sign-ins to this app.'}
             </div>
           </div>
 
           {/* Allowed Redirect URIs */}
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" htmlFor="app-settings-redirect-uris">
-              {lang === 'vi' ? 'Allowed Redirect URIs (Mỗi dòng một URL)' : 'Allowed Redirect URIs (One per line)'}
+              {lang === 'vi' ? 'URL quay về ứng dụng sau đăng nhập (mỗi dòng một URL)' : 'App return URLs after sign-in (one per line)'}
             </label>
             <textarea
               id="app-settings-redirect-uris"
@@ -307,13 +307,13 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
               rows={3}
               value={redirectUrisInput}
               onChange={(e) => setRedirectUrisInput(e.target.value)}
-              placeholder="http://localhost:3001/"
+              placeholder="https://your-app.example.com/auth/callback"
               style={{ maxWidth: 580 }}
             />
             <div className="form-hint">
               {lang === 'vi'
-                ? 'URI đích hợp lệ mà Auth Service cho phép chuyển hướng sau khi hoàn tất xác thực OAuth.'
-                : 'Valid destination URLs where Auth Service is permitted to redirect after OAuth authentication.'}
+                ? 'URL thuộc ứng dụng của bạn, ví dụ https://your-app.example.com/auth/callback. Phải khớp chính xác URL callback mà backend ứng dụng sử dụng; đây không phải callback khai báo với Google/Meta.'
+                : 'A URL on your app, such as https://your-app.example.com/auth/callback. It must exactly match your app backend callback, not the callback registered with Google/Meta.'}
             </div>
           </div>
 
@@ -326,7 +326,7 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
               id="btn-save-app-settings"
             >
               {isSaving && <span className="btn-spinner" aria-hidden="true" />}
-              <span>{isSaving ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu Cài Đặt' : 'Save Settings')}</span>
+              <span>{isSaving ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu thay đổi' : 'Save changes')}</span>
             </button>
           </div>
         </form>
@@ -337,14 +337,14 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
         <div className="inline-code-row" style={{ gap: 8, marginBottom: 6, color: 'var(--danger)' }}>
           <IconAlertTriangle size={18} />
           <h3 className="card-title" style={{ color: 'var(--danger)' }}>
-            {lang === 'vi' ? 'Vùng Nguy Hiểm (Danger Zone)' : 'Danger Zone'}
+            {lang === 'vi' ? 'Xóa ứng dụng' : 'Delete app'}
           </h3>
         </div>
 
         <p className="card-subtitle" style={{ marginBottom: 16 }}>
           {lang === 'vi'
-            ? 'Hành động xóa ứng dụng là vĩnh viễn và không thể hoàn tác. Mọi AppUser và cấu hình OAuth liên kết sẽ bị xóa.'
-            : 'Deleting an application is permanent and cannot be undone. All associated AppUsers and OAuth configs will be removed.'}
+            ? 'Xóa ứng dụng sẽ xóa người dùng thuộc ứng dụng và cách đăng nhập đã cấu hình. Không thể hoàn tác.'
+            : 'Deleting the app also removes its users and sign-in settings. This cannot be undone.'}
         </p>
 
         <button
@@ -353,7 +353,7 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
           onClick={() => setShowDeleteConfirm(true)}
           id="btn-delete-app"
         >
-          {lang === 'vi' ? 'Xóa Ứng Dụng Này' : 'Delete Application'}
+          {lang === 'vi' ? 'Xóa ứng dụng' : 'Delete app'}
         </button>
       </div>
 
@@ -363,8 +363,8 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
         title={lang === 'vi' ? 'Cấp lại AppToken' : 'Regenerate AppToken'}
         message={
           lang === 'vi'
-            ? `CẢNH BÁO: Việc tạo lại AppToken sẽ lập tức vô hiệu hóa token cũ, khiến các dịch vụ backend đang kết nối bằng token cũ bị từ chối truy cập (401). Bạn có chắc chắn muốn tạo lại token cho "${app.name}"?`
-            : `WARNING: Regenerating the AppToken will immediately invalidate the current token, causing client microservices using the old token to fail with 401. Are you sure you want to proceed for "${app.name}"?`
+            ? `AppToken cũ của "${app.name}" sẽ ngừng hoạt động ngay. Hãy cập nhật APP_TOKEN trên backend ứng dụng sau khi cấp lại.`
+            : `The current AppToken for "${app.name}" will stop working immediately. Update APP_TOKEN on your app backend after regenerating it.`
         }
         confirmText={lang === 'vi' ? 'Tạo lại Token' : 'Regenerate Token'}
         variant="warning"
@@ -380,10 +380,10 @@ export const AppSettingsSubTab: React.FC<AppSettingsSubTabProps> = ({
         title={lang === 'vi' ? 'Xác nhận xóa ứng dụng' : 'Confirm Delete Application'}
         message={
           lang === 'vi'
-            ? `CẢNH BÁO: Hành động này là vĩnh viễn! Toàn bộ người dùng liên kết (AppUsers) và cấu hình phương thức đăng nhập của ứng dụng "${app.name}" sẽ bị xóa bỏ hoàn toàn. Bạn có chắc chắn muốn xóa?`
-            : `WARNING: This action is permanent! All associated AppUsers and OAuth provider configs for "${app.name}" will be completely deleted. Are you sure you want to delete?`
+            ? `Xóa "${app.name}" cùng người dùng thuộc ứng dụng và các cách đăng nhập đã cấu hình? Không thể hoàn tác.`
+            : `Delete "${app.name}", its app users, and sign-in settings? This cannot be undone.`
         }
-        confirmText={lang === 'vi' ? 'Xóa Ứng Dụng' : 'Delete Application'}
+        confirmText={lang === 'vi' ? 'Xóa ứng dụng' : 'Delete app'}
         variant="danger"
         isLoading={isDeleting}
         onConfirm={handleConfirmDelete}

@@ -20,6 +20,29 @@ export class AuthCallbackController {
     @Inject(AUTH_MODULE_OPTIONS) private readonly options: NestAuthModuleOptions,
   ) {}
 
+  @Get('login')
+  async login(@Req() _req: any, @Res() res: any) {
+    const redirectUri = this.resolveRedirectUri();
+    const failureRedirect = this.options.failureRedirect || '/login?error=';
+    const transactionCookieName = this.options.transactionCookieName || 'auth_tx';
+
+    try {
+      const { authorizeUrl, transaction } = await this.authClient.beginLogin(redirectUri);
+      if (!authorizeUrl || typeof authorizeUrl !== 'string') {
+        throw new Error('Missing authorizeUrl from Auth Service');
+      }
+
+      this.setTransactionCookie(res, transactionCookieName, transaction);
+      this.redirectTo(res, authorizeUrl);
+    } catch {
+      this.clearCookie(res, transactionCookieName);
+      this.redirectTo(
+        res,
+        `${failureRedirect}${encodeURIComponent('Unable to start login flow. Please retry.')}`,
+      );
+    }
+  }
+
   @Get('login/google')
   async loginGoogle(@Req() req: any, @Res() res: any) {
     return this.handleLogin('google', req, res);
@@ -124,16 +147,26 @@ export class AuthCallbackController {
   }
 
   async handleLogin(provider: 'google' | 'facebook', _req: any, res: any) {
-    const redirectUri =
-      this.options.redirectUri ||
-      `${this.options.publicAppUrl || 'http://localhost:3001'}/auth/callback`;
+    const redirectUri = this.resolveRedirectUri();
     const { url, transaction } = this.authClient.getAuthorizationUrl(provider, redirectUri);
-
-    const isProduction = process.env.NODE_ENV === 'production';
     const transactionCookieName = this.options.transactionCookieName || 'auth_tx';
+
+    this.setTransactionCookie(res, transactionCookieName, transaction);
+    this.redirectTo(res, url);
+  }
+
+  private resolveRedirectUri(): string {
+    return (
+      this.options.redirectUri ||
+      `${this.options.publicAppUrl || 'http://localhost:3001'}/auth/callback`
+    );
+  }
+
+  private setTransactionCookie(res: any, cookieName: string, transaction: any) {
+    const isProduction = process.env.NODE_ENV === 'production';
     const signedCookie = this.authClient.signTransaction(transaction);
 
-    this.setCookie(res, transactionCookieName, signedCookie, {
+    this.setCookie(res, cookieName, signedCookie, {
       httpOnly: true,
       sameSite: 'lax',
       secure:
@@ -144,11 +177,13 @@ export class AuthCallbackController {
       path: '/',
       domain: this.options.cookieOptions?.domain,
     });
+  }
 
+  private redirectTo(res: any, location: string) {
     if (typeof res.redirect === 'function') {
-      res.redirect(url);
+      res.redirect(location);
     } else {
-      res.writeHead(302, { Location: url }).end();
+      res.writeHead(302, { Location: location }).end();
     }
   }
 

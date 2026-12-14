@@ -15,18 +15,32 @@ const quickstartPagePath = path.resolve(
 assert.ok(fs.existsSync(quickstartPagePath), `QuickstartPage.tsx must exist at ${quickstartPagePath}`);
 const quickstartSource = fs.readFileSync(quickstartPagePath, 'utf8');
 
-// Trích xuất snippet nestJsSetupSnippet
-const nestSnippetMatch = quickstartSource.match(
-  /const nestJsSetupSnippet =\s*`([\s\S]*?)`;/
+// Trích xuất snippet moduleSnippet và guardSnippet từ QuickstartPage.tsx
+const moduleSnippetMatch = quickstartSource.match(
+  /const moduleSnippet =\s*`([\s\S]*?)`;/
 );
-assert.ok(nestSnippetMatch, 'Could not extract nestJsSetupSnippet from QuickstartPage.tsx');
-const rawNestSnippet = nestSnippetMatch[1];
+assert.ok(moduleSnippetMatch, 'Could not extract moduleSnippet from QuickstartPage.tsx');
+const rawModuleSnippet = moduleSnippetMatch[1];
 
-// Trích xuất snippet sdkInstallNestCmd
-const installNestMatch = quickstartSource.match(
-  /const sdkInstallNestCmd =\s*`([\s\S]*?)`;/
+const guardSnippetMatch = quickstartSource.match(
+  /const guardSnippet =\s*`([\s\S]*?)`;/
 );
-assert.ok(installNestMatch, 'Could not extract sdkInstallNestCmd from QuickstartPage.tsx');
+assert.ok(guardSnippetMatch, 'Could not extract guardSnippet from QuickstartPage.tsx');
+const rawGuardSnippet = guardSnippetMatch[1];
+
+const frontendSnippetMatch = quickstartSource.match(
+  /const frontendSnippet =\s*`([\s\S]*?)`;/
+);
+assert.ok(frontendSnippetMatch, 'Could not extract frontendSnippet from QuickstartPage.tsx');
+const rawFrontendSnippet = frontendSnippetMatch[1];
+
+const rawNestSnippet = `${rawModuleSnippet}\n${rawGuardSnippet}`;
+
+// Trích xuất snippet sdkInstallCmd
+const installNestMatch = quickstartSource.match(
+  /const sdkInstallCmd =\s*`([\s\S]*?)`;/
+);
+assert.ok(installNestMatch, 'Could not extract sdkInstallCmd from QuickstartPage.tsx');
 const installNestCmd = installNestMatch[1];
 
 console.log('--- Step 1: Static Code Quality Checks on Quickstart Nest Snippets ---');
@@ -122,6 +136,30 @@ assert.ok(
 );
 console.log('✓ PASS: cookieOptions is omitted from minimal snippet');
 
+// Kiểm tra 10: Quickstart frontend example quảng bá duy nhất một nút /auth/login (anchor) & bảng route liệt kê đủ 5 route (direct OAuth chỉ để tương thích)
+assert.ok(
+  rawFrontendSnippet.includes('<a href="/auth/login"') &&
+    (rawFrontendSnippet.match(/\/auth\/login/g) || []).length === 1 &&
+    !rawFrontendSnippet.includes('<button'),
+  'Quickstart frontendSnippet must contain strictly one /auth/login anchor button and no duplicate <button>'
+);
+assert.ok(
+  rawFrontendSnippet.includes('/auth/logout'),
+  'Quickstart frontendSnippet must include /auth/logout example'
+);
+assert.ok(
+  quickstartSource.includes('5 tuyến /auth/* tự động') &&
+    quickstartSource.includes('5 Built-in /auth/* Routes') &&
+    !quickstartSource.includes('4 tuyến /auth/* tự động') &&
+    !quickstartSource.includes('4 Built-in /auth/* Routes'),
+  'Quickstart endpoint table must advertise 5 built-in /auth/* routes instead of stale 4 routes'
+);
+assert.ok(
+  quickstartSource.includes('Chỉ tương thích') && quickstartSource.includes('Compatibility only'),
+  'Quickstart must mark direct /auth/login/google and /auth/login/facebook as compatibility only'
+);
+console.log('✓ PASS: Quickstart promotes single /auth/login button, 5 routes, and compatibility-only direct OAuth');
+
 console.log('\n--- Step 2: Setting up Isolated Fresh Nest App & Mock Auth Service ---');
 const MOCK_AUTH_PORT = 3031;
 const NEST_APP_PORT = 4031;
@@ -129,6 +167,7 @@ const TEST_APP_ID = 'app_nest_smoke_12345';
 const TEST_APP_TOKEN = 'apt_nest_smoke_secret_99999';
 
 // Setup Mock Auth Service
+let failFlowCreation = false;
 const mockAuthServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${MOCK_AUTH_PORT}`);
   const pathname = url.pathname;
@@ -138,6 +177,30 @@ const mockAuthServer = http.createServer(async (req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(payload));
   };
+
+  // Centralized login flow creation
+  if (pathname === '/auth/flows' && method === 'POST') {
+    if (
+      req.headers['x-app-id'] !== TEST_APP_ID ||
+      req.headers['x-app-token'] !== TEST_APP_TOKEN
+    ) {
+      return sendJson(401, { message: 'Microservice authentication failed: wrong AppID or AppToken' });
+    }
+    if (failFlowCreation) {
+      return sendJson(400, { message: 'Internal backend http://127.0.0.1:3031 ECONNREFUSED diagnostic detail' });
+    }
+    let bodyStr = '';
+    for await (const chunk of req) {
+      bodyStr += chunk;
+    }
+    const body = bodyStr ? JSON.parse(bodyStr) : {};
+    assert.ok(body.redirectUri, 'POST /auth/flows must include redirectUri');
+    assert.strictEqual(body.codeChallenge?.length, 43, 'POST /auth/flows must include 43-char S256 codeChallenge');
+    assert.ok((body.state?.length || 0) >= 32, 'POST /auth/flows must include state >= 32 chars');
+    return sendJson(201, {
+      authorizeUrl: `http://127.0.0.1:${MOCK_AUTH_PORT}/?signin=smoke_flow_01`,
+    });
+  }
 
   // Verify App User for protected routes
   if (pathname === '/users/verify-app-user' && method === 'GET') {
@@ -251,14 +314,12 @@ REDIRECT_URI=http://127.0.0.1:${NEST_APP_PORT}/auth/callback
 `;
 fs.writeFileSync(path.join(tempNestAppDir, '.env'), envContent, 'utf8');
 
-// Tách mã app.module.ts và app.controller.ts từ nestJsSetupSnippet
-const evaluatedNestSnippet = rawNestSnippet
+// Ghi app.module.ts và app.controller.ts từ QuickstartPage.tsx snippets
+const appModuleContent = rawModuleSnippet
   .replace(/\${authServiceOrigin}/g, `http://127.0.0.1:${MOCK_AUTH_PORT}`)
-  .replace(/\${appIdDisplay}/g, TEST_APP_ID);
-
-const parts = evaluatedNestSnippet.split('// 2. app.controller.ts');
-const appModuleContent = parts[0].trim();
-const appControllerContent = ('// 2. app.controller.ts' + parts[1]).trim();
+  .replace(/\${appIdDisplay}/g, TEST_APP_ID)
+  .trim();
+const appControllerContent = rawGuardSnippet.trim();
 
 fs.writeFileSync(path.join(tempNestAppDir, 'src', 'app.module.ts'), appModuleContent, 'utf8');
 fs.writeFileSync(path.join(tempNestAppDir, 'src', 'app.controller.ts'), appControllerContent, 'utf8');
@@ -323,7 +384,7 @@ nestProcess.on('exit', (code, sig) => {
 let nestStarted = false;
 for (let i = 0; i < 80; i++) {
   try {
-    const probe = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/api/protected`);
+    const probe = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/profile`);
     console.log(`[probe attempt ${i}] status=${probe.status}`);
     if (probe.status === 401) {
       nestStarted = true;
@@ -341,7 +402,11 @@ assert.ok(
 );
 console.log('✓ PASS: Fresh Nest app successfully initialized and loaded configuration from .env via dotenv');
 
-// Kiểm tra mapped routes từ AuthCallbackController: phải map đúng 4 route, KHÔNG map /auth/login
+// Kiểm tra mapped routes từ AuthCallbackController: phải map đủ 5 route (bao gồm GET /auth/login tập trung và direct OAuth cũ)
+assert.ok(
+  stdoutLog.includes('Mapped {/auth/login, GET} route'),
+  'AuthCallbackController must map centralized GET /auth/login'
+);
 assert.ok(
   stdoutLog.includes('Mapped {/auth/login/google, GET} route'),
   'AuthCallbackController must map GET /auth/login/google'
@@ -358,28 +423,11 @@ assert.ok(
   stdoutLog.includes('Mapped {/auth/logout, POST} route'),
   'AuthCallbackController must map POST /auth/logout'
 );
-assert.ok(
-  !stdoutLog.includes('Mapped {/auth/login, GET} route'),
-  'AuthCallbackController must NOT map legacy GET /auth/login'
-);
-console.log('✓ PASS: Nest RouterExplorer maps strictly 4 SDK routes (no /auth/login mapped)');
+console.log('✓ PASS: Nest RouterExplorer maps all 5 SDK routes (centralized GET /auth/login + direct OAuth + callback + logout)');
 
-console.log('\n--- Step 5: Verifying Protected Route with Authenticated Token ---');
+console.log('\n--- Step 5: Verifying Protected Route, Centralized Login, Direct Compatibility, & CSRF ---');
 
-// 5a. Kiểm tra /api/protected với Bearer token hợp lệ
-const authApiRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/api/protected`, {
-  headers: {
-    Authorization: 'Bearer valid_nest_token',
-  },
-});
-assert.strictEqual(authApiRes.status, 200, 'GET /api/protected với valid token phải trả về 200 OK');
-const authApiJson = await authApiRes.json();
-assert.strictEqual(authApiJson.message, 'Xác thực thành công!');
-assert.strictEqual(authApiJson.appId, TEST_APP_ID);
-assert.strictEqual(authApiJson.user?.email, 'nest.developer@example.com');
-console.log('✓ PASS: GET /api/protected successfully accessed with authenticated token and injected @CurrentUser()');
-
-// 5b. Kiểm tra /profile với Bearer token hợp lệ
+// 5a. Kiểm tra /profile với Bearer token hợp lệ
 const authProfileRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/profile`, {
   headers: {
     Authorization: 'Bearer valid_nest_token',
@@ -387,17 +435,16 @@ const authProfileRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/profile`, 
 });
 assert.strictEqual(authProfileRes.status, 200, 'GET /profile với valid token phải trả về 200 OK');
 const authProfileJson = await authProfileRes.json();
-assert.strictEqual(authProfileJson.message, 'Đăng nhập thành công!');
 assert.strictEqual(authProfileJson.appId, TEST_APP_ID);
 assert.strictEqual(authProfileJson.user?.email, 'nest.developer@example.com');
 console.log('✓ PASS: GET /profile successfully accessed with authenticated token and injected @CurrentUser()');
 
-// 5c. Xác nhận từ chối khi không có Authorization header (Fail-Closed)
-const unauthRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/api/protected`);
-assert.strictEqual(unauthRes.status, 401, 'GET /api/protected thiếu Authorization phải trả về 401');
-console.log('✓ PASS: GET /api/protected without credentials rejected with 401 Unauthorized');
+// 5b. Xác nhận từ chối khi không có Authorization header (Fail-Closed)
+const unauthRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/profile`);
+assert.strictEqual(unauthRes.status, 401, 'GET /profile thiếu Authorization phải trả về 401');
+console.log('✓ PASS: GET /profile without credentials rejected with 401 Unauthorized');
 
-// 5d. Xác nhận Origin tự động lấy từ REDIRECT_URI và từ chối origin ngoại lai (CSRF Defense)
+// 5c. Xác nhận Origin tự động lấy từ REDIRECT_URI và từ chối origin ngoại lai (CSRF Defense)
 const validLogoutRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/logout`, {
   method: 'POST',
   headers: {
@@ -416,10 +463,68 @@ const foreignLogoutRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/log
 assert.strictEqual(foreignLogoutRes.status, 403, 'POST /auth/logout với Origin ngoại lai (http://localhost:3001) phải bị từ chối 403 Forbidden');
 console.log('✓ PASS: POST /auth/logout rejects foreign origin http://localhost:3001 as expected (no hardcoded trusted origin)');
 
-// 5e. Xác nhận route legacy GET /auth/login không tồn tại (404 Not Found)
-const legacyLoginRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/login`);
-assert.strictEqual(legacyLoginRes.status, 404, 'GET /auth/login phải trả về 404 Not Found vì chỉ hỗ trợ direct provider routes');
-console.log('✓ PASS: GET /auth/login returns 404 Not Found (legacy route removed)');
+// 5d. Kiểm tra centralized GET /auth/login (happy path)
+failFlowCreation = false;
+const centralLoginRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/login`, {
+  redirect: 'manual',
+});
+assert.strictEqual(centralLoginRes.status, 302, 'GET /auth/login phải trả về 302 redirect tới Auth Service');
+const centralLocation = centralLoginRes.headers.get('location') || '';
+assert.strictEqual(
+  centralLocation,
+  `http://127.0.0.1:${MOCK_AUTH_PORT}/?signin=smoke_flow_01`,
+  'GET /auth/login phải redirect tới authorizeUrl từ POST /auth/flows'
+);
+assert.ok(!centralLocation.includes(TEST_APP_TOKEN), 'Redirect location must NEVER expose AppToken');
+const centralSetCookie = centralLoginRes.headers.get('set-cookie') || '';
+assert.ok(centralSetCookie.includes('auth_tx='), 'GET /auth/login phải đặt cookie auth_tx');
+assert.ok(centralSetCookie.includes('HttpOnly'), 'auth_tx cookie phải có HttpOnly');
+assert.ok(/SameSite=lax/i.test(centralSetCookie), 'auth_tx cookie phải có SameSite=Lax');
+console.log('✓ PASS: GET /auth/login creates centralized flow, sets HttpOnly SameSite=Lax auth_tx, and redirects 302');
+
+// 5e. Kiểm tra centralized GET /auth/login (flow failure path -> fail closed)
+failFlowCreation = true;
+const failedLoginRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/login`, {
+  redirect: 'manual',
+});
+failFlowCreation = false;
+assert.strictEqual(failedLoginRes.status, 302, 'GET /auth/login khi POST /auth/flows lỗi phải redirect tới failureRedirect');
+const failedLocation = failedLoginRes.headers.get('location') || '';
+assert.strictEqual(
+  failedLocation,
+  '/login?error=Unable%20to%20start%20login%20flow.%20Please%20retry.',
+  `Expected sanitized fixed public failureRedirect, got: ${failedLocation}`
+);
+assert.ok(!failedLocation.includes('127.0.0.1'), 'Failure redirect must not leak backend host');
+assert.ok(!failedLocation.includes('3031'), 'Failure redirect must not leak backend port');
+assert.ok(!failedLocation.includes('ECONNREFUSED'), 'Failure redirect must not leak diagnostics');
+assert.ok(!failedLocation.includes('diagnostic'), 'Failure redirect must not leak raw error text');
+const failedSetCookie = failedLoginRes.headers.get('set-cookie') || '';
+assert.ok(!failedSetCookie.includes('app_session='), 'Failed GET /auth/login must NOT set app_session');
+assert.ok(
+  failedSetCookie === '' || /auth_tx=;\s*Path=\//i.test(failedSetCookie) || /Max-Age=0/i.test(failedSetCookie),
+  `Failed GET /auth/login must clear auth_tx instead of issuing a live transaction cookie, got: ${failedSetCookie}`
+);
+console.log('✓ PASS: GET /auth/login fails closed on flow creation error (no session/live auth_tx cookie)');
+
+// 5f. Kiểm tra giữ tương thích direct OAuth routes (/auth/login/google & /auth/login/facebook)
+for (const provider of ['google', 'facebook']) {
+  const directRes = await fetch(`http://127.0.0.1:${NEST_APP_PORT}/auth/login/${provider}`, {
+    redirect: 'manual',
+  });
+  assert.strictEqual(directRes.status, 302, `GET /auth/login/${provider} phải trả về 302`);
+  const directLocation = directRes.headers.get('location') || '';
+  assert.ok(
+    directLocation.startsWith(`http://127.0.0.1:${MOCK_AUTH_PORT}/auth/oauth/${provider}?`),
+    `Expected direct ${provider} broker URL, got: ${directLocation}`
+  );
+  const directUrl = new URL(directLocation);
+  assert.strictEqual(directUrl.searchParams.get('app_id'), TEST_APP_ID);
+  assert.strictEqual(directUrl.searchParams.get('code_challenge')?.length, 43);
+  assert.ok(directUrl.searchParams.get('state'));
+  assert.ok((directRes.headers.get('set-cookie') || '').includes('auth_tx='));
+}
+console.log('✓ PASS: Direct OAuth routes GET /auth/login/google and /auth/login/facebook remain backward-compatible');
 
 // Teardown
 nestProcess.kill();

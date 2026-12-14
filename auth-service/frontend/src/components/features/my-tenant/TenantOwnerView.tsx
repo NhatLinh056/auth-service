@@ -4,6 +4,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { IconAlertTriangle, IconCopy, IconRefresh } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 import { useModalA11y } from '../../../hooks/useModalA11y';
 import { EditTenantModal } from '../../modals/EditTenantModal';
 import { TransferOwnerModal } from '../../modals/TransferOwnerModal';
@@ -111,8 +112,8 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
       await tenantsService.removeMember(tenant.id, removeMemberTarget.id);
       showToast(
         vi
-          ? `Đã loại thành viên "${removeMemberTarget.name || removeMemberTarget.email}" khỏi doanh nghiệp.`
-          : `Removed member "${removeMemberTarget.name || removeMemberTarget.email}" from tenant.`,
+          ? `Đã loại thành viên "${formatUserIdentifier(removeMemberTarget, lang)}" khỏi doanh nghiệp.`
+          : `Removed member "${formatUserIdentifier(removeMemberTarget, lang)}" from tenant.`,
         'success',
       );
       setRemoveMemberTarget(null);
@@ -132,7 +133,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
       await tenantsService.approveJoinRequest(approveTarget.id);
       showToast(
         vi
-          ? `Đã duyệt yêu cầu gia nhập cho "${approveTarget.user?.name || approveTarget.user?.email || 'người dùng'}".`
+          ? `Đã duyệt yêu cầu gia nhập cho "${formatUserIdentifier(approveTarget.user, lang)}".`
           : 'Approved join request successfully.',
         'success',
       );
@@ -154,7 +155,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
       await tenantsService.rejectJoinRequest(rejectTarget.id, rejectReason.trim() || undefined);
       showToast(
         vi
-          ? `Đã từ chối yêu cầu gia nhập của "${rejectTarget.user?.email || 'người dùng'}".`
+          ? `Đã từ chối yêu cầu gia nhập của "${formatUserIdentifier(rejectTarget.user, lang)}".`
           : 'Rejected join request.',
         'info',
       );
@@ -210,7 +211,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
         <div>
           <div className="inline-code-row" style={{ gap: 10 }}>
             <h1 className="page-title">{tenant.name}</h1>
-            <span className="badge badge-warning">{vi ? 'CHỦ SỞ HỮU' : 'TENANT OWNER'}</span>
+            <span className="badge badge-warning">{vi ? 'Chủ sở hữu' : 'Owner'}</span>
           </div>
 
           {tenant.description && (
@@ -235,7 +236,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
             </span>
             <span>
               {vi ? 'Chủ sở hữu:' : 'Owner:'}{' '}
-              <strong style={{ color: 'var(--text-main)' }}>{tenant.owner?.email || tenant.ownerUserId}</strong>
+              <strong style={{ color: 'var(--text-main)' }}>{formatUserIdentifier(tenant.owner, lang)}</strong>
             </span>
             <span>
               {vi ? 'Tổng thành viên:' : 'Members:'}{' '}
@@ -250,7 +251,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
           onClick={() => setIsEditOpen(true)}
           id="btn-edit-tenant-details"
         >
-          {vi ? 'Chỉnh Sửa Tên & Mô Tả' : 'Edit Details'}
+          {vi ? 'Sửa thông tin' : 'Edit details'}
         </button>
       </div>
 
@@ -259,8 +260,8 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
         <div className="panel-header">
           <div className="panel-title">
             {vi
-              ? `Danh Sách Thành Viên Doanh Nghiệp (${members.length})`
-              : `Tenant Members (${members.length})`}
+              ? `Thành viên (${members.length})`
+              : `Members (${members.length})`}
           </div>
           <button
             type="button"
@@ -268,7 +269,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
             onClick={loadMembers}
             disabled={loadingMembers}
           >
-            {loadingMembers ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Làm Mới' : 'Refresh')}
+            {loadingMembers ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Làm mới' : 'Refresh')}
           </button>
         </div>
 
@@ -296,12 +297,12 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
           <table className="mock-table">
             <thead>
               <tr>
-                <th>{vi ? 'Thành Viên' : 'Member'}</th>
+                <th>{vi ? 'Thành viên' : 'Member'}</th>
                 <th>Email</th>
                 <th>User ID (UUID)</th>
-                <th>{vi ? 'Vai Trò Tenant' : 'Tenant Role'}</th>
-                <th>{vi ? 'Ngày Gia Nhập' : 'Joined Date'}</th>
-                <th style={{ textAlign: 'right' }}>{vi ? 'Thao Tác Owner' : 'Owner Actions'}</th>
+                <th>{vi ? 'Vai trò' : 'Role'}</th>
+                <th>{vi ? 'Ngày tham gia' : 'Joined'}</th>
+                <th style={{ textAlign: 'right' }}>{vi ? 'Thao tác' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody>
@@ -327,10 +328,10 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                       <td>
                         <div className="inline-code-row" style={{ gap: 10 }}>
                           <div className={`avatar-circle avatar-circle--sm ${isOwner ? 'avatar-circle--admin' : ''}`}>
-                            {getMonogram(m.name, m.email)}
+                            {getMonogram(m.name, m.email ?? undefined)}
                           </div>
                           <strong style={{ color: 'var(--text-main)', fontSize: 13 }}>
-                            {m.name || m.email.split('@')[0]}
+                            {m.name || m.email?.split('@')[0] || formatUserIdentifier(m, lang)}
                             {isSelf && (
                               <span style={{ color: 'var(--warning)', marginLeft: 6, fontSize: 11 }}>
                                 ({vi ? 'Bạn' : 'You'})
@@ -340,7 +341,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                         </div>
                       </td>
 
-                      <td style={{ color: 'var(--text-muted)' }}>{m.email}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{formatUserIdentifier(m, lang)}</td>
 
                       <td>
                         <div className="inline-code-row">
@@ -359,9 +360,9 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
 
                       <td>
                         {isOwner ? (
-                          <span className="badge badge-warning">{vi ? 'Tenant Owner' : 'Owner'}</span>
+                          <span className="badge badge-warning">{vi ? 'Chủ sở hữu' : 'Owner'}</span>
                         ) : (
-                          <span className="badge badge-secondary">{vi ? 'Thành Viên' : 'Member'}</span>
+                          <span className="badge badge-secondary">{vi ? 'Thành viên' : 'Member'}</span>
                         )}
                       </td>
 
@@ -382,7 +383,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                               onClick={() => setIsTransferOpen(true)}
                               title={vi ? 'Chuyển giao quyền sở hữu cho thành viên này' : 'Transfer ownership'}
                             >
-                              {vi ? 'Chuyển Ownership' : 'Transfer'}
+                              {vi ? 'Chuyển quyền' : 'Transfer owner'}
                             </button>
                             <button
                               type="button"
@@ -390,7 +391,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                               onClick={() => setRemoveMemberTarget(m)}
                               title={vi ? 'Loại thành viên khỏi doanh nghiệp' : 'Remove from tenant'}
                             >
-                              {vi ? 'Xóa Khỏi Tenant' : 'Remove'}
+                              {vi ? 'Loại thành viên' : 'Remove member'}
                             </button>
                           </div>
                         )}
@@ -409,8 +410,8 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
         <div className="panel-header">
           <div className="panel-title">
             {vi
-              ? `Yêu Cầu Gia Nhập Đang Chờ Duyệt (${joinRequests.length})`
-              : `Pending Join Requests (${joinRequests.length})`}
+              ? `Yêu cầu gia nhập (${joinRequests.length})`
+              : `Join requests (${joinRequests.length})`}
           </div>
           <button
             type="button"
@@ -473,7 +474,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                         {req.user?.name || req.user?.email?.split('@')[0] || (vi ? 'Người dùng' : 'User')}
                       </strong>
                     </td>
-                    <td style={{ color: 'var(--text-muted)' }}>{req.user?.email}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>{formatUserIdentifier(req.user, lang)}</td>
                     <td style={{ fontSize: 12, color: 'var(--text-dim)' }}>{formatDateTime(req.createdAt)}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="app-actions-group">
@@ -509,13 +510,13 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
         <div className="inline-code-row" style={{ gap: 8, marginBottom: 6, color: 'var(--danger)' }}>
           <IconAlertTriangle size={18} />
           <div className="card-title" style={{ color: 'var(--danger)' }}>
-            {vi ? 'Vùng Nguy Hiểm Doanh Nghiệp' : 'Tenant Danger Zone'}
+            {vi ? 'Xóa doanh nghiệp' : 'Delete organization'}
           </div>
         </div>
         <p className="card-subtitle" style={{ marginBottom: 16 }}>
           {vi
-            ? 'Khi giải tán hoặc xóa Tenant, toàn bộ quan hệ thành viên (User.tenantId) sẽ được đưa về null. Người dùng không bị xóa khỏi hệ thống.'
-            : 'Dissolving or deleting the tenant will detach all members (setting User.tenantId to null). User accounts are not deleted.'}
+            ? 'Xóa doanh nghiệp sẽ tách tất cả thành viên. Tài khoản người dùng và ứng dụng của họ vẫn được giữ.'
+            : 'Deleting the organization removes all memberships. User accounts and their apps remain available.'}
         </p>
         <button
           type="button"
@@ -523,7 +524,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
           onClick={() => setIsDeleteOpen(true)}
           id="btn-open-delete-tenant"
         >
-          {vi ? 'Giải Tán & Xóa Doanh Nghiệp Này' : 'Dissolve & Delete This Tenant'}
+          {vi ? 'Xóa doanh nghiệp' : 'Delete organization'}
         </button>
       </div>
 
@@ -564,13 +565,13 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
       {/* Confirm Remove Member Dialog */}
       <ConfirmDialog
         isOpen={Boolean(removeMemberTarget)}
-        title={vi ? 'Xác Nhận Loại Thành Viên' : 'Confirm Remove Member'}
+        title={vi ? 'Loại thành viên?' : 'Remove member?'}
         message={
           vi
-            ? `Bạn có chắc chắn muốn loại thành viên "${removeMemberTarget?.name || removeMemberTarget?.email}" khỏi doanh nghiệp? Họ sẽ mất quyền truy cập tài nguyên.`
-            : `Are you sure you want to remove member "${removeMemberTarget?.email}"?`
+            ? `Bạn có chắc chắn muốn loại thành viên "${formatUserIdentifier(removeMemberTarget, lang)}" khỏi doanh nghiệp? Họ sẽ mất quyền truy cập tài nguyên.`
+            : `Are you sure you want to remove member "${formatUserIdentifier(removeMemberTarget, lang)}"?`
         }
-        confirmText={removingMember ? (vi ? 'Đang loại...' : 'Removing...') : (vi ? 'Xác Nhận Loại' : 'Remove')}
+        confirmText={removingMember ? (vi ? 'Đang loại…' : 'Removing…') : (vi ? 'Loại thành viên' : 'Remove member')}
         cancelText={vi ? 'Hủy' : 'Cancel'}
         variant="danger"
         isLoading={removingMember}
@@ -581,13 +582,13 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
       {/* Confirm Approve Dialog */}
       <ConfirmDialog
         isOpen={Boolean(approveTarget)}
-        title={vi ? 'Xác Nhận Duyệt Gia Nhập' : 'Confirm Approve Join'}
+        title={vi ? 'Duyệt yêu cầu gia nhập?' : 'Approve join request?'}
         message={
           vi
-            ? `Phê duyệt cho "${approveTarget?.user?.name || approveTarget?.user?.email}" gia nhập doanh nghiệp "${tenant.name}"?`
-            : `Approve join request for "${approveTarget?.user?.email}"?`
+            ? `Phê duyệt cho "${formatUserIdentifier(approveTarget?.user, lang)}" gia nhập doanh nghiệp "${tenant.name}"?`
+            : `Approve join request for "${formatUserIdentifier(approveTarget?.user, lang)}"?`
         }
-        confirmText={approving ? (vi ? 'Đang duyệt...' : 'Approving...') : (vi ? 'Duyệt Gia Nhập' : 'Approve')}
+        confirmText={approving ? (vi ? 'Đang duyệt…' : 'Approving…') : (vi ? 'Duyệt gia nhập' : 'Approve request')}
         cancelText={vi ? 'Hủy' : 'Cancel'}
         variant="primary"
         isLoading={approving}
@@ -607,17 +608,17 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
         >
           <div className="modal-content" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <h3 id="reject-request-modal-title" className="modal-title" style={{ color: 'var(--danger)' }}>
-              {vi ? 'Từ Chối Yêu Cầu Gia Nhập' : 'Reject Join Request'}
+              {vi ? 'Từ chối yêu cầu gia nhập' : 'Reject join request'}
             </h3>
             <p className="modal-desc">
               {vi
-                ? `Bạn đang từ chối yêu cầu của ${rejectTarget.user?.email}. Bạn có thể nhập lý do để lưu vào Audit Log.`
-                : `You are rejecting the request from ${rejectTarget.user?.email}.`}
+                ? `Bạn đang từ chối yêu cầu của ${formatUserIdentifier(rejectTarget.user, lang)}. Có thể ghi lý do vào lịch sử thay đổi.`
+                : `You are rejecting the request from ${formatUserIdentifier(rejectTarget.user, lang)}.`}
             </p>
 
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label" htmlFor="reject-reason-input">
-                {vi ? 'Lý Do Từ Chối (Tùy chọn)' : 'Reason (Optional)'}
+                {vi ? 'Lý do từ chối (tùy chọn)' : 'Reason (optional)'}
               </label>
               <textarea
                 id="reject-reason-input"
@@ -647,7 +648,7 @@ export const TenantOwnerView: React.FC<TenantOwnerViewProps> = ({
                 disabled={rejecting}
                 id="btn-confirm-reject-request"
               >
-                {rejecting ? (vi ? 'Đang từ chối...' : 'Rejecting...') : (vi ? 'Xác Nhận Từ Chối' : 'Confirm Reject')}
+                {rejecting ? (vi ? 'Đang từ chối…' : 'Rejecting…') : (vi ? 'Từ chối yêu cầu' : 'Reject request')}
               </button>
             </div>
           </div>

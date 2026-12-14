@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Customer Portal — Demo Service</title>
+  <title>Demo Service — Auth Service</title>
   <link
     rel="icon"
     type="image/svg+xml"
@@ -28,8 +28,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <span class="brand-title" data-i18n="nav.brand_title">Cổng Khách Hàng</span>
-          <span class="brand-tag" data-i18n="nav.brand_tag">Tích Hợp Xác Thực</span>
+          <span class="brand-title" data-i18n="nav.brand_title">Demo Service</span>
+          <span class="brand-tag" data-i18n="nav.brand_tag">Ứng dụng mẫu</span>
         </div>
       </div>
 
@@ -58,7 +58,7 @@
         <span class="app-status-dot is-checking" id="banner-status-dot" aria-hidden="true"></span>
         <div class="app-status-copy">
           <strong class="app-status-name" id="banner-app-name">Demo Service</strong>
-          <span class="app-status-desc" data-i18n="nav.app_desc">— Minh Họa Tích Hợp OAuth với Auth Service</span>
+          <span class="app-status-desc" data-i18n="nav.app_desc">— Đăng nhập qua Auth Service</span>
         </div>
       </div>
       <span class="badge badge-success" id="banner-app-status">ACTIVE</span>
@@ -93,52 +93,24 @@
             <line x1="15" y1="12" x2="3" y2="12"/>
           </svg>
         </div>
-        <h2 class="auth-card-title" data-i18n="auth.title">Đăng Nhập Tài Khoản</h2>
-        <p class="auth-card-subtitle" data-i18n="auth.subtitle">Đăng nhập nhanh chóng và bảo mật qua mạng xã hội</p>
+        <h2 class="auth-card-title" data-i18n="auth.title">Đăng nhập vào Demo Service</h2>
+        <p class="auth-card-subtitle" data-i18n="auth.subtitle">Chọn cách đăng nhập trên trang Auth Service.</p>
       </div>
 
       <div class="auth-login-body">
         <div class="oauth-actions">
-          <div class="oauth-provider-item">
-            <button type="button" class="btn btn-oauth btn-oauth-google" id="btn-oauth-google" onclick="loginWithProvider('google')">
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span id="btn-google-text" data-i18n="auth.btn_google">Đăng nhập bằng Google</span>
-            </button>
-            <div class="provider-disabled-note" id="google-disabled-note" hidden>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-              <span data-i18n="auth.provider_disabled">Đang vô hiệu hóa trong Cài đặt Ứng dụng</span>
-            </div>
-          </div>
-
-          <div class="oauth-provider-item">
-            <button type="button" class="btn btn-oauth btn-oauth-facebook" id="btn-oauth-facebook" onclick="loginWithProvider('facebook')">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              <span id="btn-fb-text" data-i18n="auth.btn_facebook">Đăng nhập bằng Facebook</span>
-            </button>
-            <div class="provider-disabled-note" id="facebook-disabled-note" hidden>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-              <span data-i18n="auth.provider_disabled">Đang vô hiệu hóa trong Cài đặt Ứng dụng</span>
-            </div>
-          </div>
+          <button type="button" class="btn btn-primary btn-login-central" id="btn-login-central" onclick="startCentralLogin()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+              <polyline points="10 17 15 12 10 7"/>
+              <line x1="15" y1="12" x2="3" y2="12"/>
+            </svg>
+            <span id="btn-login-text" data-i18n="auth.btn_login">Đăng nhập</span>
+          </button>
         </div>
 
         <p class="auth-footer-note" data-i18n="auth.footer_note">
-          Xác thực trực tiếp qua luồng OAuth do Auth Service điều phối.
+          Sau khi đăng nhập, bạn sẽ quay lại Demo Service.
         </p>
       </div>
     </section>
@@ -151,54 +123,56 @@
           <div class="user-avatar" id="user-avatar">U</div>
           <div class="profile-identity-text">
             <strong class="user-name" id="user-name-display">User</strong>
-            <div class="user-email" id="user-email-display">user@example.com</div>
+            <div class="user-email" id="user-email-display"></div>
           </div>
         </div>
 
         <button type="button" class="btn btn-danger-outline btn-sm" onclick="openLogoutModal()" data-i18n="btn.sign_out">
-          Đăng Xuất
+          Đăng xuất
         </button>
       </div>
 
       <!-- Customer Profile Attributes -->
       <div class="portal-section">
-        <h3 class="section-heading" data-i18n="profile.title">Thông Tin Khách Hàng (AppUser)</h3>
+        <h3 class="section-heading" data-i18n="profile.title">Hồ sơ của bạn</h3>
         <div class="profile-grid">
-          <span class="profile-key" data-i18n="profile.user_id">User ID (AppUser):</span>
+          <span class="profile-key" data-i18n="profile.user_id">Mã người dùng:</span>
           <code id="user-id-display" class="meta-code">...</code>
 
-          <span class="profile-key" data-i18n="profile.provider">Phương Thức:</span>
+          <span class="profile-key" data-i18n="profile.provider">Cách đăng nhập:</span>
           <div>
             <span id="user-provider-display" class="badge badge-google">GOOGLE</span>
           </div>
 
-          <span class="profile-key" data-i18n="profile.role">Vai Trò:</span>
+          <span class="profile-key" data-i18n="profile.role">Vai trò:</span>
           <div class="profile-role-group">
             <span id="user-role-display" class="badge badge-neutral">USER (Khách hàng)</span>
             <span id="user-owner-badge" class="badge badge-teal" hidden>Chủ Ứng Dụng</span>
           </div>
 
-          <span class="profile-key" data-i18n="profile.auth_status">Xác Thực:</span>
+          <span class="profile-key" data-i18n="profile.auth_status">Trạng thái:</span>
           <div>
-            <span class="badge badge-success" data-i18n="profile.verified">Đã Xác Thực</span>
+            <span class="badge badge-success" data-i18n="profile.verified">Phiên đã xác thực</span>
           </div>
+          <span class="profile-key" data-i18n="profile.email_status">Email:</span>
+          <div><span id="user-email-status" class="badge badge-neutral"></span></div>
         </div>
       </div>
 
       <!-- Protected API Verification Section -->
       <div class="portal-section">
         <div class="section-header-row">
-          <h3 class="section-heading" data-i18n="api_test.title">Kiểm Chứng Token (Protected API)</h3>
+          <h3 class="section-heading" data-i18n="api_test.title">Thử API cần đăng nhập</h3>
           <span class="badge badge-primary">UserAuthGuard</span>
         </div>
         <p class="section-desc">
           <span data-i18n="api_test.desc_before">Gọi endpoint</span>
           <code class="inline-code">GET /auth/protected</code>
-          <span data-i18n="api_test.desc_after">bằng cookie phiên (hoặc Bearer token) để xác thực quyền truy cập qua Auth Service.</span>
+          <span data-i18n="api_test.desc_after">để kiểm tra phiên đăng nhập có quyền truy cập API này.</span>
         </p>
         <div class="api-action-row">
           <button type="button" class="btn btn-primary btn-sm" id="btn-test-protected-api" onclick="testProtectedApi()" data-i18n="api_test.btn_call">
-            Thử Gọi API Bảo Vệ
+            Thử API
           </button>
           <span class="api-status" id="api-test-status" role="status" aria-live="polite"></span>
         </div>
@@ -213,9 +187,9 @@
             <polyline points="22 4 12 14.01 9 11.01"/>
           </svg>
           <div>
-            <strong class="integration-title" data-i18n="profile.integration_notice_title">Tích Hợp Thành Công:</strong>
+            <strong class="integration-title" data-i18n="profile.integration_notice_title">Đã kết nối Auth Service</strong>
             <span data-i18n="profile.integration_notice_desc">
-              Ứng dụng Demo đã kết nối và xác thực an toàn qua Auth Service (Project 1) bằng giao thức OAuth 2.0 PKCE.
+              Demo Service dùng Auth Service để đăng nhập. Ứng dụng khác cũng có thể tích hợp luồng một nút này.
             </span>
           </div>
         </div>
@@ -242,7 +216,7 @@
             <line x1="12" y1="9" x2="12" y2="13"/>
             <line x1="12" y1="17" x2="12.01" y2="17"/>
           </svg>
-          <h3 class="modal-title" id="logout-modal-title" data-i18n="modal_logout.title">Xác Nhận Đăng Xuất</h3>
+          <h3 class="modal-title" id="logout-modal-title" data-i18n="modal_logout.title">Đăng xuất</h3>
         </div>
         <button type="button" class="modal-close-btn" onclick="closeLogoutModal()" aria-label="Đóng">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -258,13 +232,13 @@
           <strong id="logout-modal-app-name">Demo Service</strong><span data-i18n="modal_logout.body_suffix"> không?</span>
         </p>
         <p class="modal-note" data-i18n="modal_logout.note">
-          Phiên đăng nhập trên cổng khách hàng này sẽ kết thúc. Việc đăng xuất này không làm mất phiên đăng nhập của bạn trên các ứng dụng khác.
+          Phiên đăng nhập tại Demo Service sẽ kết thúc. Các ứng dụng khác vẫn giữ phiên của chúng.
         </p>
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closeLogoutModal()" data-i18n="modal_logout.btn_cancel">Hủy Bỏ (Esc)</button>
-        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-logout" onclick="confirmLogout()" data-i18n="modal_logout.btn_confirm">Đăng Xuất Ngay</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeLogoutModal()" data-i18n="modal_logout.btn_cancel">Hủy</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-logout" onclick="confirmLogout()" data-i18n="modal_logout.btn_confirm">Đăng xuất</button>
       </div>
     </div>
   </div>

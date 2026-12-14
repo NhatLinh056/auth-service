@@ -504,6 +504,13 @@ body {
   cursor: not-allowed;
 }
 
+.btn-login-central {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
 .provider-disabled-note {
   display: block;
   font-size: 12px;

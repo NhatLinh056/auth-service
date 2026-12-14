@@ -40,7 +40,7 @@ export class DemoController {
 
       return {
         service: 'demo-service',
-        port: 3001,
+        port: appConfig.port,
         status: 'ONLINE',
         handshakeStatus: 'SUCCESS',
         appId: handshake.application?.appId,
@@ -86,6 +86,7 @@ export class DemoController {
       user: {
         id: user?.id || user?.userId,
         email: user?.email,
+        emailVerified: user?.emailVerified === true,
       },
       timestamp: new Date().toISOString(),
     };

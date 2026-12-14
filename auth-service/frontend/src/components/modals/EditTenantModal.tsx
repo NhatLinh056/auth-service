@@ -71,7 +71,7 @@ export const EditTenantModal: React.FC<EditTenantModalProps> = ({
     >
       <div className="modal-content" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <h3 id="edit-tenant-modal-title" className="modal-title">
-          {vi ? 'Chỉnh Sửa Thông Tin Doanh Nghiệp' : 'Edit Tenant Information'}
+          {vi ? 'Sửa thông tin doanh nghiệp' : 'Edit organization'}
         </h3>
         <p className="modal-desc">
           {vi
@@ -82,7 +82,7 @@ export const EditTenantModal: React.FC<EditTenantModalProps> = ({
         <form onSubmit={handleSubmit}>
           <div className="form-group" style={{ marginBottom: 16 }}>
             <label className="form-label" htmlFor="edit-tenant-name">
-              {vi ? 'Tên Doanh Nghiệp' : 'Tenant Name'}{' '}
+              {vi ? 'Tên doanh nghiệp' : 'Organization name'}{' '}
               <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
             <input
@@ -100,7 +100,7 @@ export const EditTenantModal: React.FC<EditTenantModalProps> = ({
 
           <div className="form-group" style={{ marginBottom: 20 }}>
             <label className="form-label" htmlFor="edit-tenant-desc">
-              {vi ? 'Mô Tả Doanh Nghiệp' : 'Description'}
+              {vi ? 'Mô tả' : 'Description'}
             </label>
             <textarea
               id="edit-tenant-desc"
@@ -129,7 +129,7 @@ export const EditTenantModal: React.FC<EditTenantModalProps> = ({
               disabled={loading || !name.trim()}
               id="btn-confirm-edit-tenant"
             >
-              {loading ? (vi ? 'Đang lưu...' : 'Saving...') : (vi ? 'Lưu Thay Đổi' : 'Save Changes')}
+              {loading ? (vi ? 'Đang lưu…' : 'Saving…') : (vi ? 'Lưu thay đổi' : 'Save changes')}
             </button>
           </div>
         </form>

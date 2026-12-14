@@ -13,6 +13,8 @@ import { SharedIdentityService } from './shared-identity.service.js';
 import { AccountController } from './account.controller.js';
 import { LoginFlowService } from './login-flow.service.js';
 import { LoginFlowController } from './login-flow.controller.js';
+import { PlatformOAuthController } from './platform-oauth.controller.js';
+import { PlatformOAuthService } from './platform-oauth.service.js';
 
 @Module({
   imports: [
@@ -30,9 +32,17 @@ import { LoginFlowController } from './login-flow.controller.js';
       },
     }),
   ],
-  controllers: [AuthController, AccountController, LoginFlowController],
-  providers: [LoginFlowService, SharedIdentityService, OAuthGrantsService, AuthService, OAuthService, JwtStrategy],
-  exports: [AuthService, OAuthService, JwtModule, PassportModule, JwtStrategy],
+  controllers: [AuthController, AccountController, LoginFlowController, PlatformOAuthController],
+  providers: [
+    LoginFlowService,
+    SharedIdentityService,
+    OAuthGrantsService,
+    AuthService,
+    OAuthService,
+    PlatformOAuthService,
+    JwtStrategy,
+  ],
+  exports: [AuthService, OAuthService, PlatformOAuthService, JwtModule, PassportModule, JwtStrategy],
 })
 export class AuthModule {}
 

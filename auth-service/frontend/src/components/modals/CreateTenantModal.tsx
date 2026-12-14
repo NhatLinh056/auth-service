@@ -66,18 +66,18 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
     >
       <div className="modal-content" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <h3 id="create-tenant-modal-title" className="modal-title">
-          {vi ? 'Tạo Doanh Nghiệp Mới' : 'Create New Tenant'}
+          {vi ? 'Tạo doanh nghiệp' : 'Create organization'}
         </h3>
         <p className="modal-desc">
           {vi
-            ? 'Bạn sẽ tự động trở thành Chủ sở hữu (Tenant Owner) với toàn quyền quản trị thành viên và thiết lập doanh nghiệp.'
-            : 'You will automatically become the Tenant Owner with full administrative control over members and settings.'}
+            ? 'Bạn sẽ là chủ sở hữu và có thể quản lý thành viên.'
+            : 'You become the owner and can manage members.'}
         </p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group" style={{ marginBottom: 16 }}>
             <label className="form-label" htmlFor="new-tenant-name">
-              {vi ? 'Tên Doanh Nghiệp / Tổ Chức' : 'Tenant / Organization Name'}{' '}
+              {vi ? 'Tên doanh nghiệp' : 'Organization name'}{' '}
               <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
             <input
@@ -96,7 +96,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
 
           <div className="form-group" style={{ marginBottom: 20 }}>
             <label className="form-label" htmlFor="new-tenant-desc">
-              {vi ? 'Mô Tả Doanh Nghiệp' : 'Description'}
+              {vi ? 'Mô tả' : 'Description'}
             </label>
             <textarea
               id="new-tenant-desc"
@@ -126,7 +126,7 @@ export const CreateTenantModal: React.FC<CreateTenantModalProps> = ({
               disabled={loading || !name.trim()}
               id="btn-confirm-create-tenant"
             >
-              {loading ? (vi ? 'Đang tạo...' : 'Creating...') : (vi ? 'Xác Nhận Tạo' : 'Create Tenant')}
+              {loading ? (vi ? 'Đang tạo…' : 'Creating…') : (vi ? 'Tạo doanh nghiệp' : 'Create organization')}
             </button>
           </div>
         </form>

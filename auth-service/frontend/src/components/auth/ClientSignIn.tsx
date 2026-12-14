@@ -2,14 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../../services/api.client';
 import { authService } from '../../services/auth.service';
 import { useAuth } from '../../contexts/AuthContext';
-import { IconBrandMark } from '../common/Icons';
-import type { AuthResponse } from '../../types/auth.types';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { formatUserIdentifier } from '../../utils/format-user';
+import { AuthCardLayout } from './AuthCardLayout';
+import { CredentialsForm } from './CredentialsForm';
+import { SocialProviderSection } from './SocialProviderSection';
+import { AccountLinkProofPanel } from './AccountLinkProofPanel';
 
 type Details = { appName: string; destination: string; providers: { provider: string; name: string; enabled: boolean }[] };
-type Result = AuthResponse & { redirectUrl: string };
+type Result = { redirectUrl: string };
 
 export const ClientSignIn: React.FC<{ flowId: string }> = ({ flowId }) => {
   const { user, token } = useAuth();
+  const { t, lang } = useLanguage();
   const [details, setDetails] = useState<Details | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(true);
   const [error, setError] = useState('');
@@ -20,32 +25,35 @@ export const ClientSignIn: React.FC<{ flowId: string }> = ({ flowId }) => {
   const [needsProof, setNeedsProof] = useState(false);
   const callbackStarted = useRef(false);
   const pending = useRef<{ code: string; verifier: string } | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
   const path = `/auth/flows/${encodeURIComponent(flowId)}`;
 
-  const finish = (result: Result) => {
-    localStorage.setItem('auth_token', result.accessToken);
-    localStorage.setItem('auth_user', JSON.stringify(result.user));
+  const finish = useCallback((result: Result) => {
     sessionStorage.removeItem(`signin_${flowId}`);
     window.location.assign(result.redirectUrl);
-  };
-  const post = <T,>(suffix: string, body: object) => apiClient<T>(`${path}${suffix}`, { method: 'POST', body: JSON.stringify(body) });
+  }, [flowId]);
+  const post = useCallback(
+    <T,>(suffix: string, body: object) => apiClient<T>(`${path}${suffix}`, { method: 'POST', body: JSON.stringify(body) }),
+    [path],
+  );
 
-  const completeOAuth = async (proof: { password?: string; linkToken?: string } = {}) => {
+  const completeOAuth = useCallback(async (proof: { password?: string; linkToken?: string } = {}) => {
     if (!pending.current) return;
     setBusy(true); setError('');
     try { finish(await post<Result>('/oauth/complete', { ...pending.current, ...proof })); }
     catch (err: any) {
       if (err.data?.code === 'ACCOUNT_LINK_REQUIRED') setNeedsProof(true);
-      setError(err.message || 'Không thể xác nhận tài khoản.');
+      setError(err.message || tRef.current('client_signin.err_confirm_failed'));
     } finally { setBusy(false); setPassword(''); }
-  };
+  }, [finish, post]);
 
   const loadDetails = useCallback(() => {
     setLoadingDetails(true);
     setError('');
     apiClient<Details>(path)
       .then(setDetails)
-      .catch(err => setError(err.message || 'Không thể tải thông tin phiên đăng nhập.'))
+      .catch(err => setError(err.message || tRef.current('client_signin.err_load_details')))
       .finally(() => setLoadingDetails(false));
   }, [path]);
 
@@ -55,14 +63,14 @@ export const ClientSignIn: React.FC<{ flowId: string }> = ({ flowId }) => {
     const code = query.get('oauth_login_code');
     if (callbackStarted.current) return;
     callbackStarted.current = true;
-    if (query.has('error')) setError('Đăng nhập chưa hoàn tất. Hãy thử lại hoặc quay về ứng dụng.');
+    if (query.has('error')) setError(tRef.current('client_signin.err_oauth_incomplete'));
     if (!code) return;
     window.history.replaceState({}, '', `/?signin=${encodeURIComponent(flowId)}`);
     const verifier = sessionStorage.getItem(`signin_${flowId}`);
-    if (!verifier) { setError('Phiên đăng nhập không hợp lệ. Hãy quay về ứng dụng và đăng nhập lại.'); return; }
+    if (!verifier) { setError(tRef.current('client_signin.err_invalid_session')); return; }
     pending.current = { code, verifier };
     void completeOAuth();
-  }, [flowId, loadDetails]);
+  }, [flowId, loadDetails, completeOAuth]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -73,6 +81,7 @@ export const ClientSignIn: React.FC<{ flowId: string }> = ({ flowId }) => {
       finish(await post<Result>('/password', { email, password }));
     } catch (err: any) { setError(err.message); } finally { setBusy(false); setPassword(''); }
   };
+
   const beginOAuth = async (provider: string) => {
     setBusy(true); setError('');
     try {
@@ -82,100 +91,117 @@ export const ClientSignIn: React.FC<{ flowId: string }> = ({ flowId }) => {
       sessionStorage.setItem(`signin_${flowId}`, verifier);
       const result = await post<{ startUrl: string }>(`/oauth/${provider}/begin`, { codeChallenge });
       window.location.assign(result.startUrl);
-    } catch (err: any) { setBusy(false); setError(err.message || 'Không thể mở trang đăng nhập.'); }
+    } catch (err: any) { setBusy(false); setError(err.message || t('client_signin.err_open_login')); }
   };
-  const continueSession = async () => {
-    if (needsProof) { await completeOAuth({ linkToken: token! }); return; }
-    setBusy(true); setError('');
-    try { finish(await post<Result>('/session', {})); }
-    catch (err: any) { setError(err.message); setBusy(false); }
+
+  const confirmAccountLinkWithSession = async () => {
+    if (!needsProof || !token) return;
+    await completeOAuth({ linkToken: token });
+  };
+
+  const resetProof = () => {
+    pending.current = null;
+    setNeedsProof(false);
+    setPassword('');
+    setError('');
   };
 
   return (
-    <div className="auth-screen">
-      <main className="auth-card page-enter">
-        {busy && <div className="card-loading-bar" aria-hidden="true" />}
-        <div className="auth-header">
-          <div className="auth-brand-icon" aria-hidden="true">
-            <IconBrandMark size={22} strokeWidth={2} />
-          </div>
-          <h1 className="auth-title">Auth Service</h1>
-          <p className="auth-subtitle">Đăng nhập vào {details?.appName || 'ứng dụng'}</p>
-          {details && <p className="auth-subtitle">Sau khi xác nhận, bạn sẽ trở về {details.destination}.</p>}
-        </div>
-
-        {error && <p className="account-feedback is-error" role="alert">{error}</p>}
-
-        {loadingDetails && !details && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }} aria-busy="true">
-            <span className="skeleton-bar" style={{ height: 38, width: '100%' }} />
-            <span className="skeleton-bar" style={{ height: 38, width: '100%' }} />
-            <span className="skeleton-bar" style={{ height: 40, width: '100%' }} />
-          </div>
-        )}
-
-        {details && (
+    <AuthCardLayout
+      langIdPrefix="client-signin"
+      busy={busy}
+      title={t('client_signin.title')}
+      subtitle={`${t('client_signin.signin_to_app')} ${details?.appName || t('client_signin.default_app')}`}
+      secondarySubtitle={details ? t('client_signin.return_to_dest') : undefined}
+      error={error || undefined}
+      footer={
+        details ? (
           <>
-            {needsProof && (
-              <p className="modal-desc" style={{ marginBottom: 14 }}>
-                Email này đã có tài khoản. Nhập mật khẩu hiện tại để xác nhận liên kết, hoặc xác nhận bằng phiên Auth Service của chính bạn. Nếu tài khoản chưa có mật khẩu, đăng nhập bằng phương thức cũ tại Auth Service trước.
-              </p>
-            )}
-
-            <form onSubmit={submit}>
-              {!needsProof && (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="client-email">Email</label>
-                  <input className="form-control" id="client-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={busy} />
-                </div>
-              )}
-              <div className="form-group">
-                <label className="form-label" htmlFor="client-password">Mật khẩu{register && !needsProof ? ' mới' : ''}</label>
-                <input className="form-control" id="client-password" type="password" autoComplete={register && !needsProof ? 'new-password' : 'current-password'} required maxLength={128} minLength={register && !needsProof ? 6 : 1} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
-              </div>
-              <button type="submit" className="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
-                {busy && <span className="btn-spinner" aria-hidden="true" />}
-                <span>{busy ? 'Đang xử lý…' : needsProof ? 'Xác nhận liên kết' : register ? 'Tạo tài khoản và tiếp tục' : 'Đăng nhập'}</span>
+            {needsProof ? (
+              <button type="button" className="client-signin-link-btn" disabled={busy} onClick={resetProof}>
+                {t('client_signin.choose_other_method')}
               </button>
-            </form>
-
-            <div className="client-signin-actions">
-              {user && token && (
-                <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={continueSession}>
-                  {needsProof ? 'Xác nhận liên kết với' : 'Tiếp tục với'} {user.email}
-                </button>
-              )}
-              {!needsProof && (
-                <>
-                  <button className="btn btn-secondary btn-block" type="button" disabled={busy} onClick={() => { setRegister(!register); setPassword(''); }}>
-                    {register ? 'Đã có tài khoản? Đăng nhập' : 'Tạo tài khoản mới'}
-                  </button>
-                  {details.providers.filter(p => p.enabled).map(p => (
-                    <button key={p.provider} type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => beginOAuth(p.provider.toLowerCase())}>
-                      Tiếp tục với {p.name}
-                    </button>
-                  ))}
-                </>
-              )}
-            </div>
-
-            <p className="client-signin-footer">
-              <a href={details.destination}>Quay về ứng dụng</a> · <a href="/#account" target="_blank" rel="noopener noreferrer">Quản lý tài khoản Auth Service</a>
-            </p>
+            ) : (
+              <button
+                type="button"
+                className="client-signin-link-btn"
+                disabled={busy}
+                onClick={() => { setRegister(!register); setPassword(''); setError(''); }}
+              >
+                {register ? t('client_signin.have_account_signin') : t('client_signin.create_account')}
+              </button>
+            )}
+            <span className="client-signin-footer-sep" aria-hidden="true">·</span>
+            <a href={details.destination}>{t('client_signin.back_to_app')}</a>
           </>
-        )}
+        ) : undefined
+      }
+    >
+      {loadingDetails && !details && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '8px 0' }} aria-busy="true">
+          <span className="skeleton-bar" style={{ height: 38, width: '100%' }} />
+          <span className="skeleton-bar" style={{ height: 38, width: '100%' }} />
+          <span className="skeleton-bar" style={{ height: 40, width: '100%' }} />
+        </div>
+      )}
 
-        {!details && !loadingDetails && (
-          <div className="client-signin-actions">
-            <button type="button" className="btn btn-primary btn-block" onClick={loadDetails}>
-              Thử lại
-            </button>
-            <p className="client-signin-footer">
-              <a href="/">Về Auth Service</a>
-            </p>
-          </div>
-        )}
-      </main>
-    </div>
+      {details && (
+        <>
+          {needsProof ? (
+            <AccountLinkProofPanel
+              descriptionWithSession={t('client_signin.link_desc_with_session')}
+              descriptionWithoutSession={t('client_signin.link_desc_without_session')}
+              existingSessionLabel={needsProof && user && token ? formatUserIdentifier(user, lang) : undefined}
+              password={password}
+              onPasswordChange={setPassword}
+              passwordId="client-password"
+              passwordLabel={t('client_signin.password_label')}
+              submitLabel={t('client_signin.confirm_link_btn')}
+              busyLabel={t('client_signin.processing')}
+              confirmSessionLabelPrefix={t('client_signin.confirm_link_with')}
+              busy={busy}
+              onSubmitPassword={submit}
+              onConfirmWithSession={needsProof && user && token ? confirmAccountLinkWithSession : undefined}
+            />
+          ) : (
+            <>
+              <CredentialsForm
+                onSubmit={submit}
+                busy={busy}
+                email={email}
+                onEmailChange={setEmail}
+                emailId="client-email"
+                emailLabel={t('client_signin.email_label')}
+                password={password}
+                onPasswordChange={setPassword}
+                passwordId="client-password"
+                passwordLabel={register ? t('client_signin.new_password_label') : t('client_signin.password_label')}
+                passwordMinLength={register ? 6 : 1}
+                passwordMaxLength={128}
+                passwordAutoComplete={register ? 'new-password' : 'current-password'}
+                submitLabel={register ? t('client_signin.register_btn') : t('client_signin.signin_btn')}
+                busyLabel={t('client_signin.processing')}
+              />
+
+              <SocialProviderSection
+                providers={details.providers}
+                dividerLabel={t('client_signin.or_divider')}
+                buttonPrefix={t('client_signin.continue_with')}
+                busy={busy}
+                onSelectProvider={beginOAuth}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      {!details && !loadingDetails && (
+        <div className="client-signin-actions">
+          <button type="button" className="btn btn-primary btn-block" onClick={loadDetails}>
+            {t('client_signin.retry')}
+          </button>
+        </div>
+      )}
+    </AuthCardLayout>
   );
 };

@@ -4,6 +4,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { IconAlertTriangle } from '../common/Icons';
 import { tenantsService, type TenantSummary, type TenantMember } from '../../services/tenants.service';
+import { formatUserIdentifier } from '../../utils/format-user';
 
 interface TransferOwnerModalProps {
   tenant: TenantSummary;
@@ -87,32 +88,32 @@ export const TransferOwnerModal: React.FC<TransferOwnerModalProps> = ({
       <div className="modal-content" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
         <h3 id="transfer-owner-modal-title" className="modal-title" style={{ color: 'var(--warning)' }}>
           {isSuperAdminIntervention
-            ? (vi ? 'Can Thiệp: Chuyển Quyền Chủ Sở Hữu (Admin)' : 'Admin Intervention: Transfer Ownership')
-            : (vi ? 'Chuyển Giao Quyền Chủ Sở Hữu' : 'Transfer Tenant Ownership')}
+            ? (vi ? 'Chuyển chủ sở hữu (quản trị viên)' : 'Transfer owner (admin)')
+            : (vi ? 'Chuyển chủ sở hữu' : 'Transfer owner')}
         </h3>
 
         <p className="modal-desc">
           {vi
-            ? `Chuyển giao quyền quản trị cao nhất của doanh nghiệp "${tenant.name}" cho một thành viên hiện tại.`
-            : `Transfer the primary ownership of "${tenant.name}" to an existing member.`}
+            ? `Chọn một thành viên hiện tại làm chủ sở hữu mới của "${tenant.name}".`
+            : `Choose an existing member as the new owner of "${tenant.name}".`}
         </p>
 
         {/* Warning Banner */}
         <div className="info-banner info-banner--warning" style={{ flexDirection: 'column', gap: 6 }}>
           <strong className="inline-code-row">
             <IconAlertTriangle size={15} />
-            <span>{vi ? 'Lưu ý quan trọng:' : 'Important Notice:'}</span>
+            <span>{vi ? 'Điều sẽ thay đổi:' : 'What changes:'}</span>
           </strong>
           <ul style={{ margin: '2px 0 0', paddingLeft: 20 }}>
             <li>
               {vi
-                ? 'Chủ sở hữu hiện tại sẽ trở thành thành viên thông thường và mất quyền quản trị Tenant này.'
+                ? 'Chủ sở hữu hiện tại sẽ trở thành thành viên và không thể quản lý doanh nghiệp này nữa.'
                 : 'The current owner will become a regular member and lose management rights.'}
             </li>
             <li>
               {vi
-                ? 'Hành động này được ghi lại vĩnh viễn trong Audit Log của hệ thống.'
-                : 'This action is permanently recorded in the system Audit Log.'}
+                ? 'Hệ thống sẽ lưu lại việc chuyển quyền này trong lịch sử thay đổi.'
+                : 'The transfer is recorded in change history.'}
             </li>
           </ul>
         </div>
@@ -121,7 +122,7 @@ export const TransferOwnerModal: React.FC<TransferOwnerModalProps> = ({
           {/* Target Member Selection */}
           <div className="form-group" style={{ marginBottom: 16 }}>
             <label className="form-label" htmlFor="select-target-member">
-              {vi ? 'Chọn Thành Viên Nhận Quyền' : 'Select New Owner'}{' '}
+              {vi ? 'Chủ sở hữu mới' : 'New owner'}{' '}
               <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
             {eligibleMembers.length === 0 ? (
@@ -151,7 +152,7 @@ export const TransferOwnerModal: React.FC<TransferOwnerModalProps> = ({
                 <option value="">{vi ? '-- Chọn một thành viên --' : '-- Select a member --'}</option>
                 {eligibleMembers.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name ? `${m.name} (${m.email})` : m.email}
+                    {m.name ? `${m.name} (${formatUserIdentifier(m, lang)})` : formatUserIdentifier(m, lang)}
                   </option>
                 ))}
               </select>
@@ -161,7 +162,7 @@ export const TransferOwnerModal: React.FC<TransferOwnerModalProps> = ({
           {/* Reason (required for Super Admin) */}
           <div className="form-group" style={{ marginBottom: 20 }}>
             <label className="form-label" htmlFor="transfer-reason">
-              {vi ? 'Lý Do Chuyển Quyền' : 'Reason for Transfer'}{' '}
+              {vi ? 'Lý do chuyển quyền' : 'Reason for transfer'}{' '}
               {isSuperAdminIntervention && <span style={{ color: 'var(--danger)' }}>*</span>}
             </label>
             <textarea
@@ -198,7 +199,7 @@ export const TransferOwnerModal: React.FC<TransferOwnerModalProps> = ({
               id="btn-confirm-transfer-owner"
               style={{ background: '#f59e0b', borderColor: '#d97706', color: '#000' }}
             >
-              {loading ? (vi ? 'Đang xử lý...' : 'Processing...') : (vi ? 'Xác Nhận Chuyển Quyền' : 'Confirm Transfer')}
+              {loading ? (vi ? 'Đang chuyển…' : 'Transferring…') : (vi ? 'Chuyển chủ sở hữu' : 'Transfer owner')}
             </button>
           </div>
         </form>

@@ -3,12 +3,14 @@ import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/c
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { toPublicUserEmail } from '../../auth/synthetic-email.js';
 
 // Định nghĩa shape của JWT payload sau khi decode
 // Tương ứng với những gì AuthService.login() / OAuthService đã ký vào token
 export interface JwtPayload {
   sub: string;        // user.id (Platform User) hoặc app_user.id (AppUser)
-  email: string;
+  email: string | null;
+  emailVerified?: boolean;
   role: string;
   /** Phân biệt nguồn gốc token: 'platform' = tài khoản Developer/Admin, 'app_user' = khách hàng OAuth */
   type: 'platform' | 'app_user';
@@ -47,10 +49,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.type === 'platform') {
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
-        select: { id: true, email: true, role: true },
+        select: { id: true, email: true, role: true, emailVerifiedAt: true },
       });
       if (!user) throw new UnauthorizedException('Account no longer exists');
-      return { sub: user.id, email: user.email, role: user.role, type: 'platform' };
+      return {
+        sub: user.id,
+        email: toPublicUserEmail(user.email),
+        emailVerified: Boolean(user.emailVerifiedAt),
+        role: user.role,
+        type: 'platform',
+      };
     }
 
     const user = await this.prisma.appUser.findUnique({
@@ -59,7 +67,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         id: true,
         email: true,
         role: true,
-        user: { select: { id: true, email: true } },
+        user: { select: { id: true, email: true, emailVerifiedAt: true } },
         application: {
           select: {
             appId: true,
@@ -107,7 +115,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     return {
       sub: user.id,
-      email: user.user.email,
+      email: toPublicUserEmail(user.user.email),
+      emailVerified: Boolean(user.user.emailVerifiedAt),
       role: 'USER',
       type: 'app_user',
       appId: user.application.appId,

@@ -23,6 +23,7 @@ import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard.js';
 import { AppAuthGuard } from '../common/guards/app-auth.guard.js';
+import { toPublicUserEmail } from '../auth/synthetic-email.js';
 
 // request.user được Passport inject sau khi JwtStrategy.validate() chạy thành công
 interface RequestWithUser extends Request {
@@ -33,6 +34,19 @@ interface RequestWithUser extends Request {
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  private projectPublicUser(user: any) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { passwordHash: _, ...safeUser } = user;
+    return {
+      ...safeUser,
+      email: toPublicUserEmail(safeUser.email),
+      emailVerified:
+        typeof safeUser.emailVerified === 'boolean'
+          ? safeUser.emailVerified
+          : Boolean(safeUser.emailVerifiedAt),
+    };
+  }
 
   // GET /users/me — Lấy profile của chính mình dựa trên JWT token
   @Get('me')
@@ -45,9 +59,7 @@ export class UsersController {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _, ...safeUser } = user;
-    return safeUser;
+    return this.projectPublicUser(user);
   }
 
   // GET /users/verify-app-user
@@ -77,6 +89,11 @@ export class UsersController {
     const appRole = 'USER';
     return {
       ...profile,
+      email: toPublicUserEmail(profile.email),
+      emailVerified:
+        typeof profile.emailVerified === 'boolean'
+          ? profile.emailVerified
+          : Boolean(profile.emailVerifiedAt),
       role: appRole,
       appRole,
       appId: app.appId,
@@ -96,8 +113,7 @@ export class UsersController {
   @ApiResponse({ status: 403, description: 'Không có quyền truy cập (chỉ dành cho ADMIN)' })
   async getAll() {
     const users = await this.usersService.findAll();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    return users.map(({ passwordHash: _, ...safeUser }) => safeUser);
+    return users.map((user) => this.projectPublicUser(user));
   }
 
   // GET /users/:id — Lấy thông tin user theo ID
@@ -112,9 +128,7 @@ export class UsersController {
       throw new NotFoundException(`Không tìm thấy người dùng với ID: ${id}`);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _, ...safeUser } = user;
-    return safeUser;
+    return this.projectPublicUser(user);
   }
 
   // PATCH /users/:id — Cập nhật thông tin người dùng (chỉ chủ tài khoản hoặc ADMIN)
@@ -146,9 +160,7 @@ export class UsersController {
     }
 
     const updatedUser = await this.usersService.update(id, updateData);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _, ...safeUser } = updatedUser;
-    return safeUser;
+    return this.projectPublicUser(updatedUser);
   }
 
   // DELETE /users/:id — Vô hiệu hóa xóa tài khoản người dùng theo chính sách V2

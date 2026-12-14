@@ -1,15 +1,18 @@
 # Hệ thống Xác thực Microservices
 
+**Auth Service là ứng dụng chính**: backend định danh, API và Developer Console cùng chạy trên một origin. **Demo Service chỉ là ứng dụng khách mẫu** dùng SDK; không cần triển khai Demo để Auth Service hoạt động.
+
 Kiến trúc định danh tập trung (Centralized Identity Provider) và ứng dụng khách (Client Service) xây dựng trên nền tảng NestJS, Prisma 7 và PostgreSQL.
 
 ## 1. Dịch vụ & Địa chỉ Truy cập
 
 | Dịch vụ | Vai trò | Địa chỉ | Tài liệu |
 |---|---|---|---|
-| **Auth Service** | Identity Provider trung tâm, Developer Console, Multi-tenant | http://localhost:3000 | [Xem chi tiết](auth-service/README.md) |
+| **Auth Service** | Identity Provider trung tâm, Developer Console, Multi-tenant | https://sso.toolhub.app/ (public); http://localhost:2410 (local) | [Xem chi tiết](auth-service/README.md) |
 | **Demo Service** | Client Microservice tích hợp OAuth & API bảo vệ | http://localhost:3001 | [Xem chi tiết](demo-service/README.md) |
 
-- **Swagger API Docs (Auth Service):** http://localhost:3000/api
+- **Swagger API Docs (Auth Service):** https://sso.toolhub.app/api
+- **Health Check (public):** https://sso.toolhub.app/health
 - **Handshake Status (Demo Service):** http://localhost:3001/status
 - **API Bảo vệ minh họa:** `GET http://localhost:3001/auth/protected` (Yêu cầu Bearer JWT)
 
@@ -19,11 +22,11 @@ Kiến trúc định danh tập trung (Centralized Identity Provider) và ứng 
 
 | Phân hệ | Cổng | API tiêu biểu | Chi tiết |
 |---|---|---|---|
-| **Định danh & OAuth** | Port 3000 | `/auth/login`, `/auth/flows`, `/auth/oauth/exchange`, `/users/verify-app-user` | [Auth API](auth-service/README.md#1-xác-thực--tài-khoản-nền-tảng-platform-auth--account) |
-| **Quản lý Ứng dụng** | Port 3000 | `/applications`, `/applications/:id/auth-methods` (Google / Facebook) | [App API](auth-service/README.md#3-quản-lý-cấu-hình-ứng-dụng-khách-developer-applications) |
-| **Doanh nghiệp (Multi-tenant)** | Port 3000 | `/tenants`, `/tenants/:id/transfer`, `/tenants/join`, `/tenants/audit` | [Tenant API](auth-service/README.md#4-quản-lý-doanh-nghiệp--thành-viên-multi-tenant--memberships) |
-| **Quản trị Nền tảng** | Port 3000 | `/users`, `/tenants/:id/admin-transfer`, `/tenants/audit` | [Admin API](auth-service/README.md#5-quản-trị-hệ-thống-system-admin-platform-control) |
-| **Ứng dụng Khách Demo** | Port 3001 | `/status`, `/auth/providers`, `/auth/start`, `/auth/exchange`, `/auth/protected` | [Demo API](demo-service/README.md#1-hiện-trạng-vận-hành-hiện-tại-current-as-is) |
+| **Định danh & OAuth** | Port 2410 | `/auth/login`, `/auth/flows`, `/auth/oauth/exchange`, `/users/verify-app-user` | [Auth API](auth-service/README.md#1-xác-thực--tài-khoản-nền-tảng-platform-auth--account) |
+| **Quản lý Ứng dụng** | Port 2410 | `/applications`, `/applications/:id/auth-methods` (Google / Facebook) | [App API](auth-service/README.md#3-quản-lý-ứng-dụng-khách-developer-console) |
+| **Doanh nghiệp (Multi-tenant)** | Port 2410 | `/tenants`, `/tenants/:id/transfer`, `/tenants/join`, `/tenants/audit` | [Tenant API](auth-service/README.md#4-quản-lý-doanh-nghiệp-multi-tenant--memberships) |
+| **Quản trị Nền tảng** | Port 2410 | `/users`, `/tenants/:id/admin-transfer`, `/tenants/audit` | [Admin API](auth-service/README.md#5-quản-trị-nền-tảng-platform-super-admin) |
+| **Ứng dụng Khách Demo** | Port 3001 | `/status`, `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/protected` | [Demo API](demo-service/README.md#2-bảng-tra-cứu-api) |
 
 ---
 
@@ -48,14 +51,14 @@ Hệ thống phân tách quyền theo nguyên tắc độc lập hoàn toàn, kh
 
 ## 5. Triển khai & Khởi chạy trên Máy khác
 
-Yêu cầu hệ thống: Đã cài Node.js (v18+) và PostgreSQL (đã tạo sẵn database, mặc định: `auth_service_db`).
+Yêu cầu hệ thống: Node.js 24.x (phiên bản đã kiểm thử khi triển khai) và PostgreSQL. Khi chạy local, tạo sẵn database, mặc định là `auth_service_db`.
 
 ```sql
 -- Chạy lệnh tạo database trong PostgreSQL nếu chưa có:
 CREATE DATABASE auth_service_db;
 ```
 
-### Bước 1: Khởi chạy Auth Service (Port 3000)
+### Bước 1: Khởi chạy Auth Service (Port 2410)
 ```powershell
 cd auth-service
 npm install
@@ -78,4 +81,6 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 npm run start:dev
 ```
 
-> **Kết nối Microservice:** Mở Developer Console (`http://localhost:3000`), tạo ứng dụng mới (điền URL quay về: `http://localhost:3001/`). Copy `AppID` và `AppToken` dán vào `demo-service/.env` để thiết lập quan hệ tin cậy.
+> **Kết nối Microservice:** Mở [Developer Console](https://sso.toolhub.app/), tạo ứng dụng mới và khai báo callback trong **Allowed Redirect URIs** (ví dụ `http://localhost:3001/auth/callback` khi chạy local; ứng dụng public cần callback HTTPS). Copy `AppID` và `AppToken` vào backend của ứng dụng khách; Demo chỉ là ví dụ. Nút `GET /auth/login` mở trang đăng nhập chung của Auth Service. Google/Facebook có thể dùng credential chung của Auth Service khi phương thức tương ứng đã bật; chủ app cũng có thể chọn credential riêng. Xem [hướng dẫn SDK NestJS](auth-client/README.md) và [hướng dẫn triển khai](specs/011-public-readiness-ui/deploy.md).
+
+**Trạng thái nghiệm thu:** HTTPS, health/database, giao diện build và SDK public đã được kiểm tra. Luồng đăng nhập Google/Facebook từ một ứng dụng NestJS mới và vận hành dài hạn vẫn cần kiểm thử thực tế; xem [bằng chứng](specs/011-public-readiness-ui/verification.md).

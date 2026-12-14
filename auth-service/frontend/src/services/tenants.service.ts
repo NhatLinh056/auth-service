@@ -2,7 +2,7 @@ import { apiClient } from './api.client';
 
 export interface TenantMember {
   id: string;
-  email: string;
+  email: string | null;
   name?: string;
   createdAt?: string;
   isOwner?: boolean;
@@ -12,7 +12,7 @@ export interface TenantLookupResult {
   id: string;
   name: string;
   description?: string;
-  ownerEmail: string;
+  ownerEmail: string | null;
   ownerName?: string;
   memberCount: number;
 }
@@ -22,7 +22,7 @@ export interface TenantSummary {
   name: string;
   description?: string;
   ownerUserId: string;
-  owner: { id: string; email: string; name?: string };
+  owner: { id: string; email: string | null; name?: string };
   _count: { users: number };
   createdAt: string;
   updatedAt: string;
@@ -42,11 +42,11 @@ export interface TenantJoinRequest {
     id: string;
     name: string;
     description?: string;
-    owner?: { id: string; email: string; name?: string };
+    owner?: { id: string; email: string | null; name?: string };
   };
   user?: {
     id: string;
-    email: string;
+    email: string | null;
     name?: string;
     createdAt?: string;
   };

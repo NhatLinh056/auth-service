@@ -2,9 +2,12 @@
 
 Dịch vụ định danh trung tâm (Centralized Identity Provider): NestJS, Prisma 7, PostgreSQL và Developer Console React.
 
-- **Developer Console:** http://localhost:3000
-- **Swagger API Docs:** http://localhost:3000/api
-- **Health Check:** http://localhost:3000/health
+- **Developer Console public:** https://sso.toolhub.app/
+- **Swagger API Docs public:** https://sso.toolhub.app/api
+- **Health Check public:** https://sso.toolhub.app/health
+- **Local:** http://localhost:2410
+
+Trên server hiện tại, `PORT=2410` là cổng nội bộ và `AUTH_PUBLIC_URL=https://sso.toolhub.app` là origin HTTPS bên ngoài; Nginx chuyển HTTPS tới Auth Service. Console React được build vào `public/` và phục vụ cùng origin với API; Demo Service không phải thành phần bắt buộc của Auth Service. Không đưa `.env` thật lên GitHub.
 
 ## Khởi chạy Nhanh
 
@@ -49,10 +52,10 @@ npm run start:dev
 | `GET` | `/auth/providers` | `X-App-Id`, `X-App-Token` | Danh sách provider OAuth đang bật của ứng dụng |
 | `POST` | `/auth/flows` | `X-App-Id`, `X-App-Token` | Khởi tạo phiên Centralized Login Flow |
 | `GET` | `/auth/flows/:id` | Public | Thông tin hiển thị của Login Flow |
-| `POST` | `/auth/flows/:id/password` | Public | Đăng nhập email/mật khẩu trong luồng tập trung |
-| `POST` | `/auth/flows/:id/session` | Bearer (User) | Tiếp tục bằng phiên Auth Service sẵn có |
+| `POST` | `/auth/flows/:id/password` | Public | Đăng nhập email/mật khẩu trong luồng tập trung (trả `redirectUrl` chứa `code`/`state`, không trả platform JWT) |
+| `POST` | `/auth/flows/:id/session` | Bearer (User) | Bị vô hiệu hóa (trả `403 Forbidden`, fail closed) — mỗi app khách yêu cầu xác thực lại độc lập, không SSO bằng phiên Console |
 | `POST` | `/auth/flows/:id/oauth/:provider/begin` | Public | Bắt đầu OAuth trong luồng tập trung |
-| `POST` | `/auth/flows/:id/oauth/complete` | Public | Hoàn tất OAuth và liên kết danh tính an toàn |
+| `POST` | `/auth/flows/:id/oauth/complete` | Public | Hoàn tất OAuth và liên kết danh tính an toàn (trả `redirectUrl` chứa `code`/`state`) |
 | `GET` | `/auth/oauth/:provider` | Public | Bắt đầu luồng Direct OAuth (PKCE, state) |
 | `GET` | `/auth/oauth/:provider/callback` | OAuth Provider | Callback điều hướng từ Google / Facebook |
 | `POST` | `/auth/oauth/exchange` | `X-App-Id`, `X-App-Token` | Đổi mã đăng nhập dùng 1 lần lấy App JWT |
@@ -69,9 +72,11 @@ npm run start:dev
 | `DELETE` | `/applications/:id` | Bearer (Owner / Admin) | Xóa ứng dụng |
 | `POST` | `/applications/:id/regenerate-token` | Bearer (Owner / Admin) | Cấp lại AppToken bảo mật |
 | `GET` | `/applications/:id/users` | Bearer (Owner / Admin) | Danh sách người dùng của ứng dụng |
-| `GET` | `/applications/:id/auth-methods` | Bearer (Owner / Admin) | Danh sách cấu hình phương thức OAuth |
-| `PATCH` | `/applications/:id/auth-methods/:provider` | Bearer (Owner / Admin) | Cập nhật Client ID, Client Secret, Callback URL |
-| `POST` | `/applications/:id/auth-methods/:provider/toggle` | Bearer (Owner / Admin) | Bật / tắt phương thức OAuth |
+| `GET` | `/applications/:id/auth-methods` | Bearer (Owner / Admin) | Danh sách phương thức OAuth và nguồn credential của app |
+| `PATCH` | `/applications/:id/auth-methods/:provider` | Bearer (Owner / Admin) | Cập nhật Client ID / Secret riêng của app (từ chối `400` nếu bật khi chưa đủ cặp) |
+| `POST` | `/applications/:id/auth-methods/:provider/toggle` | Bearer (Owner / Admin) | Bật / tắt phương thức OAuth (từ chối `400` nếu nguồn credential đã chọn chưa sẵn sàng) |
+
+> **Nguồn credential:** Ứng dụng mới chọn `SHARED` cho Google/Facebook và dùng credential trung tâm của Auth Service khi cặp tương ứng đã sẵn sàng. Chủ app có thể chọn `APP_CONFIGURED` để nhập cặp riêng. API và Console UI chỉ cho bật provider khi nguồn đang chọn có đủ credential; không tự chuyển nguồn khi thiếu cấu hình.
 
 ### 4. Quản lý Doanh nghiệp (Multi-tenant & Memberships)
 
@@ -107,8 +112,9 @@ npm run start:dev
 
 ## Lưu ý Triển khai
 
-- **Build Frontend Console:** Mã nguồn React nằm tại `frontend/`. Sau khi sửa code React, chạy `npm --prefix frontend run build` và đồng bộ `frontend/dist/*` sang `public/`.
+- **Build Frontend Console:** Mã nguồn React nằm tại `frontend/`. Chạy `npm --prefix frontend run build`; Vite ghi trực tiếp `index.html` và asset vào `public/`. Khi cập nhật file tĩnh trên server, tải asset mới trước rồi tải `public/index.html` cuối cùng. Không cần khởi động lại PM2 chỉ vì thay file tĩnh.
 - **In-Memory State:** Yêu cầu đăng nhập, PKCE state và mã tạm lưu trong bộ nhớ tiến trình (TTL 60s - 300s, tối đa 5 lần thử).
+- **Vận hành:** Chạy một process fork bằng [ecosystem.config.cjs](ecosystem.config.cjs); kiểm tra `pm2 status`, log và `https://sso.toolhub.app/health` sau mỗi lần cập nhật backend. Không chạy seed hoặc migration phát triển trên database public. Quy trình đầy đủ ở [deploy.md](../specs/011-public-readiness-ui/deploy.md).
 
 ---
 
@@ -116,29 +122,47 @@ npm run start:dev
 
 Dành cho bất kỳ backend nào (NestJS, FastAPI, Spring Boot, Go, Express, NextJS, Python, Java, v.v.) muốn sử dụng Auth Service để đăng nhập và bảo vệ API mà không dùng SDK Node.js.
 
-> **Nếu ứng dụng của bạn viết bằng NestJS:** Bạn nên sử dụng gói SDK client chính thức (`auth-service-client` v1.1.0) qua **NestJS Adapter** (`auth-service-client/nest`) gồm `AuthModule`, `AuthGuard`, `@CurrentUser()` cùng controller tự động quản lý đăng nhập/callback/logout. SDK tự động quản lý PKCE/state, Direct OAuth Broker và xác thực token fail closed. Xem chi tiết tại [auth-client/README.md](../auth-client/README.md), [quickstart.md](../specs/004-integrate-app-sdk/quickstart.md) và giao diện Developer Console (`/console/quickstart`).
+> **Nếu ứng dụng của bạn viết bằng NestJS:** Bạn nên sử dụng gói SDK client chính thức (`auth-service-client` v1.1.0) qua **NestJS Adapter** (`auth-service-client/nest`) gồm `AuthModule`, `AuthGuard`, `@CurrentUser()` cùng controller tự động quản lý đăng nhập tập trung (`GET /auth/login` -> `POST /auth/flows` -> `ClientSignIn`, yêu cầu xác thực lại tường minh trên từng ứng dụng và không SSO bằng phiên Console), direct OAuth cũ, callback và logout. SDK tự động quản lý PKCE/state và xác thực token fail closed. Xem chi tiết tại [auth-client/README.md](../auth-client/README.md), [quickstart.md](../specs/004-integrate-app-sdk/quickstart.md) và giao diện Developer Console (`/console/quickstart`).
+>
+> **Phân biệt credential:** `AppID`/`AppToken` xác thực backend ứng dụng khách với Auth Service. `ACCOUNT_GOOGLE_*` và `ACCOUNT_FACEBOOK_*` là credential của chính Auth Service, dùng cho Console và ứng dụng chọn `SHARED`; secret chỉ ở backend Auth Service. Ứng dụng chọn `APP_CONFIGURED` có thể nhập credential riêng qua `PATCH /applications/:id/auth-methods/:provider`. Chức năng tự tạo Google/Meta OAuth client chưa được triển khai.
 
 ### 1. Nguyên tắc bảo mật bắt buộc
 - **AppToken ở Backend:** `X-App-Id` và `X-App-Token` chỉ được lưu ở backend (biến môi trường), tuyệt đối không để lộ ra frontend hoặc URL.
-- **Redirect URI Allowlist:** URL callback phải được khai báo chính xác trong Developer Console (`Allowed Redirect URIs`).
+- **Redirect URI Allowlist & Dynamic Public Callback:** URL callback phải được khai báo chính xác trong Developer Console (`Allowed Redirect URIs`). Khi triển khai công khai (staging/production/tunnel), đặt `AUTH_PUBLIC_URL=https://<auth-domain>` trên Auth Service (để callback OAuth ngoài tự sinh động theo domain công khai) và đặt `REDIRECT_URI=https://<app-domain>/auth/callback` trên app khách (bắt buộc HTTPS ngoài `localhost`/`127.0.0.1`).
 - **PKCE & State:** Mỗi lần đăng nhập sinh một `state` ngẫu nhiên (>= 32 ký tự) và cặp PKCE (verifier 43–128 ký tự base64url, `codeChallenge = base64url(sha256(verifier))`). Lưu trong session trình duyệt.
 - **Mã Authorization Code 60s:** Code trả về ở callback có thời hạn 60 giây và chỉ dùng được một lần.
 - **Fail Closed:** Khi Auth Service gặp sự cố hoặc timeout, API bảo vệ phải từ chối truy cập (401/403/502).
 
-### 2. Quy trình 4 bước tích hợp REST (Direct OAuth Broker)
+### 2. Quy trình Tích hợp REST Chuẩn (Khuyến nghị: Một nút Đăng nhập Tập trung)
 
-#### Bước 1: Khởi tạo luồng Direct OAuth Broker (`GET /auth/oauth/:provider`)
-Ứng dụng khách hiển thị nút đăng nhập Google/Facebook. Khi người dùng bấm nút, backend tạo `verifier`, `codeChallenge` (S256), `state` ngẫu nhiên, lưu vào cookie phiên và điều hướng trình duyệt (302) tới broker của Auth Service:
+#### Bước 1A (Khuyến nghị): Khởi tạo Đăng nhập Tập trung (`POST /auth/flows`)
+Frontend của ứng dụng khách chỉ cần **một nút Đăng nhập** trỏ về route backend của chính nó (ví dụ `GET /auth/login`). Backend ứng dụng khách tạo `verifier`, `codeChallenge` (S256), `state`, lưu vào cookie phiên HttpOnly, rồi gọi `POST /auth/flows` kèm `X-App-Id`/`X-App-Token`:
+```http
+POST /auth/flows HTTP/1.1
+Host: localhost:2410
+Content-Type: application/json
+X-App-Id: <APP_ID>
+X-App-Token: <APP_TOKEN>
+
+{
+  "redirectUri": "https://your-app.example.com/auth/callback",
+  "codeChallenge": "<S256_CHALLENGE>",
+  "state": "<RANDOM_STATE>"
+}
+```
+Auth Service trả về `{ "authorizeUrl": "<AUTH_PUBLIC_URL>/?signin=<flowId>" }`. Backend app khách chuyển hướng trình duyệt (302) tới `authorizeUrl` — trang đăng nhập chung của Auth Service (email/mật khẩu và Google/Facebook nếu app đó đã cấu hình và bật).
+
+#### Bước 1B (Chỉ giữ tương thích ngược): Direct OAuth Broker (`GET /auth/oauth/:provider`)
+Dành cho ứng dụng cũ muốn đi thẳng sang Google hoặc Facebook (yêu cầu provider đã bật và nguồn credential đã chọn sẵn sàng):
 ```http
 GET /auth/oauth/google?app_id=<APP_ID>&redirect_uri=<ENCODED_REDIRECT_URI>&code_challenge=<S256_CHALLENGE>&state=<RANDOM_STATE> HTTP/1.1
-Host: localhost:3000
+Host: localhost:2410
 ```
-Auth Service đóng vai trò broker chuyển hướng người dùng thẳng sang trang đồng ý của Google hoặc Facebook (không qua trang đăng nhập tập trung).
 *Lưu ý bảo mật*: Endpoint này là Public và chỉ nhận `app_id` (không nhận `AppToken`). `AppToken` được kiểm tra tại Bước 3 khi đổi code.
 
 #### Bước 2: Điều hướng người dùng và nhận Callback
-Sau khi người dùng đồng ý tại Provider, Auth Service chuyển hướng trình duyệt về callback của ứng dụng khách kèm mã authorization code (TTL 60s) và state:
-`GET http://my-service.com/auth/callback?code=<code>&state=<state>`
+Sau khi người dùng xác thực tại Auth Service (hoặc Google/Facebook), Auth Service chuyển hướng trình duyệt về callback của ứng dụng khách kèm mã authorization code (TTL 60s) và state:
+`GET https://your-app.example.com/auth/callback?code=<code>&state=<state>`
 
 #### Bước 3: Đổi Code lấy Token tại Callback (`POST /auth/oauth/exchange`)
 Khi Auth Service chuyển hướng về `http://my-service.com/auth/callback?code=<code>&state=<state>`:
@@ -147,7 +171,7 @@ Khi Auth Service chuyển hướng về `http://my-service.com/auth/callback?cod
 3. Gửi request đổi code:
 ```http
 POST /auth/oauth/exchange HTTP/1.1
-Host: localhost:3000
+Host: localhost:2410
 Content-Type: application/json
 X-App-Id: <APP_ID>
 X-App-Token: <APP_TOKEN>
@@ -175,7 +199,7 @@ Phản hồi 200:
 Khi client gọi API có header `Authorization: Bearer <token>`, backend xác thực trực tuyến:
 ```http
 GET /users/verify-app-user HTTP/1.1
-Host: localhost:3000
+Host: localhost:2410
 Authorization: Bearer <token>
 X-App-Id: <APP_ID>
 X-App-Token: <APP_TOKEN>
@@ -198,3 +222,8 @@ Phản hồi 200:
 Nếu mã trả về là 401 hoặc 403, hoặc token `appId` khác `X-App-Id`, backend từ chối truy cập ngay lập tức.
 
 Xem đặc tả chi tiết tại: [auth-integration.md](../specs/004-integrate-app-sdk/contracts/auth-integration.md).
+### OAuth credentials for Console and client applications
+
+`ACCOUNT_GOOGLE_CLIENT_ID`/`ACCOUNT_GOOGLE_CLIENT_SECRET` and `ACCOUNT_FACEBOOK_CLIENT_ID`/`ACCOUNT_FACEBOOK_CLIENT_SECRET` are server-only Auth Service credentials. They serve Console login and client applications set to `SHARED`. Register **both** `${AUTH_PUBLIC_URL}/auth/platform/oauth/{provider}/callback` and `${AUTH_PUBLIC_URL}/auth/oauth/{provider}/callback` with the corresponding Google/Meta client. Provider branding comes from the selected Google project or Meta app, so app owners do not need their own project for shared login.
+
+New applications use `SHARED` by default when the central pair is configured. Existing provider rows remain `APP_CONFIGURED`, using their stored ID/Secret until the owner switches mode. The mode identifies credential source, not project ownership: two Google clients in the same project can show the same brand. A provider can be enabled only when its selected source is ready; no automatic fallback. Apply the additive `20261212130000_add_oauth_credential_mode` migration before deploying the backend. Keep real secrets in ignored `.env` or a server secret store; never place them in docs or frontend assets.

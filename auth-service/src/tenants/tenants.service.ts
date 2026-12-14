@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { isTransactionConflict } from '../prisma/transaction-errors.js';
 import { setTimeout as retryDelay } from 'node:timers/promises';
 import { CreateTenantDto, DeleteTenantDto, JoinTenantDto, RejectJoinRequestDto, TransferTenantDto, UpdateTenantDto } from './tenant.dto.js';
+import { toPublicUserEmail } from '../auth/synthetic-email.js';
 
 const summary = {
   owner: { select: { id: true, email: true, name: true } },
@@ -20,6 +21,21 @@ export type TenantActorInput = string | TenantActor;
 @Injectable()
 export class TenantsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private auditUserLabel(user: { id: string; email?: string | null; name?: string | null }): string {
+    return toPublicUserEmail(user.email) || user.name || user.id;
+  }
+
+  private projectOwner<T extends { owner?: { id: string; email: string | null; name: string | null } | null }>(tenant: T): T {
+    if (!tenant?.owner) return tenant;
+    return {
+      ...tenant,
+      owner: {
+        ...tenant.owner,
+        email: toPublicUserEmail(tenant.owner.email),
+      },
+    };
+  }
 
   private async actor(db: Prisma.TransactionClient, actorInput: TenantActorInput) {
     const id = typeof actorInput === 'string' ? actorInput : (actorInput.id || actorInput.userId)!;
@@ -100,11 +116,12 @@ export class TenantsService {
       return `${maskedUser}@${domain}`;
     };
 
+    const publicOwnerEmail = toPublicUserEmail(tenant.owner.email);
     return {
       id: tenant.id,
       name: tenant.name,
       description: tenant.description,
-      ownerEmail: maskEmail(tenant.owner.email),
+      ownerEmail: publicOwnerEmail ? maskEmail(publicOwnerEmail) : null,
       ownerName: tenant.owner.name,
       memberCount: tenant._count.users,
     };
@@ -125,6 +142,7 @@ export class TenantsService {
     });
     return users.map(u => ({
       ...u,
+      email: toPublicUserEmail(u.email),
       isOwner: u.id === tenant.ownerUserId,
     }));
   }
@@ -193,13 +211,16 @@ export class TenantsService {
       where: { userId: actorUserId, status: TenantJoinRequestStatus.PENDING },
       include,
     });
-    if (pending) return pending;
-
-    return this.prisma.tenantJoinRequest.findFirst({
+    const req = pending ?? await this.prisma.tenantJoinRequest.findFirst({
       where: { userId: actorUserId, status: TenantJoinRequestStatus.REJECTED },
       orderBy: { updatedAt: 'desc' },
       include,
     });
+    if (!req?.tenant?.owner) return req;
+    return {
+      ...req,
+      tenant: this.projectOwner(req.tenant),
+    };
   }
 
   async cancelJoinRequest(actorInput: TenantActorInput, requestId: string) {
@@ -220,10 +241,11 @@ export class TenantsService {
 
   async list(actorInput: TenantActorInput) {
     const actor = await this.actor(this.prisma, actorInput);
-    return this.prisma.tenant.findMany({
+    const tenants = await this.prisma.tenant.findMany({
       where: actor.isPlatformAdmin ? undefined : { id: actor.tenantId || '__none__' },
       include: summary, orderBy: { createdAt: 'desc' },
     });
+    return tenants.map((t) => this.projectOwner(t));
   }
 
   async detail(actorInput: TenantActorInput, tenantId: string) {
@@ -237,20 +259,28 @@ export class TenantsService {
       const members = canManage ? await db.user.findMany({
         where: { tenantId }, select: { id: true, email: true, name: true }, orderBy: { email: 'asc' },
       }) : [];
-      return { ...tenant, canManage, isOwner, members };
+      return {
+        ...this.projectOwner(tenant),
+        canManage,
+        isOwner,
+        members: members.map((m) => ({ ...m, email: toPublicUserEmail(m.email) })),
+      };
     });
   }
 
   async listJoinRequests(actorInput: TenantActorInput, tenantId: string) {
     const actor = await this.actor(this.prisma, actorInput);
     await this.requireOwner(this.prisma, actor, tenantId);
-    return this.prisma.tenantJoinRequest.findMany({
+    const requests = await this.prisma.tenantJoinRequest.findMany({
       where: { tenantId },
       include: {
         user: { select: { id: true, email: true, name: true, createdAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+    return requests.map((req) =>
+      req.user ? { ...req, user: { ...req.user, email: toPublicUserEmail(req.user.email) } } : req,
+    );
   }
 
   async approveJoinRequest(actorInput: TenantActorInput, requestId: string) {
@@ -300,7 +330,7 @@ export class TenantsService {
           tenantName: request.tenant.name,
           actorUserId: actor.id,
           action: 'MEMBER_JOIN_APPROVED',
-          reason: `Duyệt gia nhập cho ${targetUser.email}`,
+          reason: `Duyệt gia nhập cho ${this.auditUserLabel(targetUser)}`,
         },
       });
 
@@ -374,7 +404,7 @@ export class TenantsService {
           tenantName: tenant.name,
           actorUserId: actor.id,
           action: 'MEMBER_REMOVED',
-          reason: `Loại thành viên ${targetUser.email}`,
+          reason: `Loại thành viên ${this.auditUserLabel(targetUser)}`,
         },
       });
 
@@ -407,7 +437,7 @@ export class TenantsService {
           tenantName: tenant.name,
           actorUserId: actor.id,
           action: 'MEMBER_LEFT',
-          reason: `Thành viên ${actor.email} đã tự rời doanh nghiệp`,
+          reason: `Thành viên ${this.auditUserLabel(actor)} đã tự rời doanh nghiệp`,
         },
       });
 

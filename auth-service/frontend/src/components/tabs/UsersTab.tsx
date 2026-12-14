@@ -5,6 +5,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { DataTable, type Column } from '../common/DataTable';
 import { IconAlertTriangle, IconCopy, IconRefresh, IconSearch, IconShield, IconX } from '../common/Icons';
 import type { User, Role } from '../../types/auth.types';
+import { formatUserIdentifier } from '../../utils/format-user';
 
 interface UsersTabProps {
   users: User[];
@@ -97,7 +98,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const columns: Column<User>[] = [
     {
       key: 'user_email',
-      header: vi ? 'Người Dùng / Email' : 'User / Email',
+      header: vi ? 'Người dùng / Email' : 'User / Email',
       width: '28%',
       render: (u) => {
         const isSelf = currentUser?.id === u.id;
@@ -128,9 +129,9 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
                 }}
-                title={u.email}
+                title={u.email ?? undefined}
               >
-                {u.email}
+                {formatUserIdentifier(u, lang)}
               </div>
             </div>
           </div>
@@ -160,7 +161,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     },
     {
       key: 'role',
-      header: vi ? 'Vai Trò Hệ Thống' : 'System Role',
+      header: vi ? 'Quyền hệ thống' : 'System access',
       width: '14%',
       render: (u) => (
         <span className={`badge ${u.role === 'ADMIN' ? 'badge-warning' : 'badge-neutral'}`}>
@@ -170,7 +171,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     },
     {
       key: 'tenant',
-      header: vi ? 'Doanh Nghiệp Trực Thuộc' : 'Tenant Affiliation',
+      header: vi ? 'Doanh nghiệp' : 'Organization',
       width: '18%',
       render: (u) =>
         u.tenantId ? (
@@ -196,7 +197,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     },
     {
       key: 'createdAt',
-      header: vi ? 'Ngày Đăng Ký' : 'Registration Date',
+      header: vi ? 'Ngày tham gia' : 'Joined',
       width: '12%',
       render: (u) => (
         <span style={{ color: 'var(--text-muted)', fontSize: 12, whiteSpace: 'nowrap' }}>
@@ -212,7 +213,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     },
     {
       key: 'actions',
-      header: vi ? 'Thao Tác Phân Quyền' : 'Role Assignment',
+      header: vi ? 'Đổi quyền' : 'Change access',
       align: 'right',
       width: '12%',
       render: (u) => {
@@ -272,12 +273,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            {vi ? 'Tài Khoản Người Dùng Nền Tảng' : 'Platform User Directory'}
+            {vi ? 'Người dùng hệ thống' : 'System users'}
           </h1>
           <p className="page-subtitle">
             {vi
-              ? 'Danh sách người dùng Canonical toàn hệ thống và phân quyền Quản trị viên (ADMIN).'
-              : 'Canonical system users directory and System Admin (ADMIN) role assignment.'}
+              ? 'Xem tài khoản Auth Service và quản lý quyền quản trị hệ thống.'
+              : 'View Auth Service accounts and manage system administrator access.'}
           </p>
         </div>
         <button
@@ -315,10 +316,10 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           <IconShield size={16} />
         </span>
         <div>
-          <strong>{vi ? 'Chính sách thiết kế V2:' : 'V2 Security Policy:'}</strong>{' '}
+          <strong>{vi ? 'Bảo vệ quyền quản trị:' : 'Admin access protection:'}</strong>{' '}
           {vi
-            ? 'Giao diện không hiển thị nút xóa User; Chặn tự hạ quyền chính mình và chặn hạ quyền Quản trị viên cuối cùng của hệ thống.'
-            : 'User deletion is disabled; self-demotion and demoting the last administrator are strictly blocked.'}
+            ? 'Không thể tự hạ quyền hoặc hạ quyền quản trị viên cuối cùng. Tài khoản không thể xóa tại đây.'
+            : 'You cannot remove your own admin access or that of the last admin. Accounts cannot be deleted here.'}
         </div>
       </div>
 
@@ -331,6 +332,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               type="text"
               id="users-search-input"
               className="search-input"
+              aria-label={vi ? 'Tìm người dùng hệ thống' : 'Search system users'}
               placeholder={vi ? 'Tìm theo email, tên, User ID...' : 'Search by email, name, User ID...'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}

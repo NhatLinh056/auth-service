@@ -3,6 +3,7 @@ import type { User } from '../types/auth.types';
 import { authService } from '../services/auth.service';
 import { useToast } from './ToastContext';
 import { useLanguage } from './LanguageContext';
+import { formatUserIdentifier } from '../utils/format-user';
 
 interface AuthContextType {
   user: User | null;
@@ -13,6 +14,7 @@ interface AuthContextType {
   loggingOut: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name?: string) => Promise<void>;
+  establishSession: (accessToken: string, nextUser: User) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -28,7 +30,7 @@ const waitMinFeedback = async (startedAt: number, minMs: number) => {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { showToast } = useToast();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('auth_token'));
   const [user, setUser] = useState<User | null>(() => {
@@ -95,18 +97,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => { active = false; };
   }, [token]);
 
+  const establishSession = (accessToken: string, nextUser: User) => {
+    localStorage.setItem('auth_token', accessToken);
+    localStorage.setItem('auth_user', JSON.stringify(nextUser));
+    verifiedTokenRef.current = accessToken;
+    setProfileVerified(true);
+    setUser(nextUser);
+    setToken(accessToken);
+    showToast(`${t('toasts.signed_in')} ${formatUserIdentifier(nextUser, lang)}`);
+  };
+
   const login = async (email: string, password: string) => {
     const startedAt = Date.now();
     try {
       const res = await authService.login({ email, password });
       await waitMinFeedback(startedAt, 450);
-      localStorage.setItem('auth_token', res.accessToken);
-      localStorage.setItem('auth_user', JSON.stringify(res.user));
-      verifiedTokenRef.current = res.accessToken;
-      setProfileVerified(true);
-      setUser(res.user);
-      setToken(res.accessToken);
-      showToast(`${t('toasts.signed_in')} ${res.user.email}`);
+      establishSession(res.accessToken, res.user);
     } catch (err: any) {
       showToast(err.message || 'Login failed', 'error');
       throw err;
@@ -170,6 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loggingOut,
         login,
         register,
+        establishSession,
         logout,
         refreshUser,
       }}

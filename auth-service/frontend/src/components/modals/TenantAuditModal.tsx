@@ -111,7 +111,7 @@ export const TenantAuditModal: React.FC<TenantAuditModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
           <div>
             <h3 id="tenant-audit-modal-title" className="modal-title" style={{ margin: 0 }}>
-              {vi ? 'Nhật Ký Can Thiệp (Audit Log)' : 'Tenant Audit Log'}
+              {vi ? 'Lịch sử thay đổi doanh nghiệp' : 'Organization change history'}
             </h3>
             <p className="modal-desc" style={{ margin: '4px 0 0' }}>
               {tenantName

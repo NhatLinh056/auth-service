@@ -26,7 +26,7 @@ export function getPublicUrl(): string {
 
 export const appConfig: AppConfig = {
   port: parseInt(process.env.PORT || '3001', 10),
-  authServiceUrl: process.env.AUTH_SERVICE_URL || 'http://localhost:3000',
+  authServiceUrl: process.env.AUTH_SERVICE_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:2410'),
   appId: process.env.APP_ID || process.env.AUTH_SERVICE_APP_ID || '',
   appToken: process.env.APP_TOKEN || process.env.AUTH_SERVICE_APP_TOKEN || '',
   publicUrl: getPublicUrl(),

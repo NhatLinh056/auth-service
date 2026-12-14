@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   ForbiddenException,
   InternalServerErrorException,
@@ -8,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppStatus, Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtPayload } from '../common/strategies/jwt.strategy.js';
+import { validateOAuthRedirectUri } from '../auth/oauth-config-policy.js';
 import { ApplicationsService } from './applications.service.js';
 
 import { OAuthProvidersService } from '../oauth-providers/oauth-providers.service.js';
@@ -181,6 +183,9 @@ describe('ApplicationsService', () => {
       );
 
       expect(result).toEqual(mockApplication);
+      expect(mockOAuthProvidersService.createDefaultProviders).toHaveBeenCalledWith(
+        mockApplication.id, undefined, 'SHARED',
+      );
       expect(mockPrismaService.application.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -663,6 +668,7 @@ describe('ApplicationsService', () => {
       role: Role.USER,
       avatarUrl: null,
       lastLoginMethod: null,
+      lastLoginAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -710,6 +716,7 @@ describe('ApplicationsService', () => {
         ...mockDbAppUser,
         id: 'app-user-oauth',
         lastLoginMethod: 'GOOGLE',
+        lastLoginAt: new Date('2026-12-12T10:30:00.000Z'),
       };
 
       mockPrismaService.application.findUnique.mockResolvedValue(mockApplication);
@@ -719,6 +726,8 @@ describe('ApplicationsService', () => {
 
       expect(result[0].provider).toBe('GOOGLE');
       expect(result[0].lastLoginMethod).toBe('GOOGLE');
+      expect(result[0].lastLoginAt).toEqual(oauthAppUser.lastLoginAt);
+      expect(result[0].createdAt).toEqual(oauthAppUser.createdAt);
     });
 
     it('should return app users when caller is System Admin', async () => {
@@ -836,6 +845,17 @@ describe('ApplicationsService', () => {
       ).rejects.toThrow(ForbiddenException);
 
       expect((mockPrismaService.appUser as any).delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('seed default redirect URI', () => {
+    it('defaults SEED_REDIRECT_URI in prisma/seed.mjs to http://localhost:3001/auth/callback and passes policy validation', () => {
+      const seedSource = readFileSync(new URL('../../prisma/seed.mjs', import.meta.url), 'utf8');
+      const match = seedSource.match(/SEED_REDIRECT_URI\s*\|\|\s*'([^']+)'/);
+      expect(match).not.toBeNull();
+      const defaultUri = match![1];
+      expect(defaultUri).toBe('http://localhost:3001/auth/callback');
+      expect(validateOAuthRedirectUri(defaultUri)).toBe('http://localhost:3001/auth/callback');
     });
   });
 });

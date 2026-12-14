@@ -4,25 +4,23 @@ function escapeHtml(value) {
 
 /**
  * CLIENT APPLICATION LOGIC — DEMO SERVICE (PROJECT 2)
- * Streamlined integration showcase with Auth Service (Project 1) via Google & Facebook OAuth.
+ * Streamlined integration showcase with Auth Service (Project 1) via centralized login flow.
  */
 
-const API_BASE = window.location.origin; // http://localhost:3001
+const API_BASE = window.location.origin;
 
 const translations = {
   en: {
     nav: {
-      brand_title: 'Customer Portal',
-      brand_tag: 'Auth Integration',
-      app_desc: '— Auth Service OAuth Integration Demo',
+      brand_title: 'Demo Service',
+      brand_tag: 'Sample app',
+      app_desc: '— Sign in with Auth Service',
     },
     auth: {
-      title: 'Sign In to Your Account',
-      subtitle: 'Fast and secure sign-in with your social account',
-      btn_google: 'Sign in with Google',
-      btn_facebook: 'Sign in with Facebook',
-      provider_disabled: 'Currently disabled in Application Settings',
-      footer_note: 'Direct authentication via OAuth orchestrated by Auth Service.',
+      title: 'Sign in to Demo Service',
+      subtitle: 'Choose a sign-in method on the Auth Service page.',
+      btn_login: 'Sign In',
+      footer_note: 'You will return to Demo Service after signing in.',
     },
     btn: {
       sign_out: 'Sign Out',
@@ -32,15 +30,14 @@ const translations = {
       title: 'Confirm Sign Out',
       body_prefix: 'Are you sure you want to sign out of',
       body_suffix: '?',
-      note: 'Your session on this customer portal will end. This sign-out does not affect your active sessions on other applications.',
-      btn_cancel: 'Cancel (Esc)',
-      btn_confirm: 'Sign Out Now',
+      note: 'Your Demo Service session will end. Sessions in other apps stay active.',
+      btn_cancel: 'Cancel',
+      btn_confirm: 'Sign out',
     },
     toasts: {
-      oauth_redirect: 'Redirecting to sign-in provider...',
+      login_redirect: 'Redirecting to Auth Service sign-in...',
       signed_in: 'Welcome back,',
       signed_out: 'Signed out successfully.',
-      not_enabled: 'This sign-in method is currently disabled. Please contact the administrator.',
       sync_error: 'Failed to verify session with server. Please retry.',
     },
     status: {
@@ -51,77 +48,82 @@ const translations = {
       offline: 'System Offline',
     },
     profile: {
-      title: 'Customer Profile (AppUser)',
-      user_id: 'User ID (AppUser):',
-      provider: 'Provider:',
+      title: 'Your profile',
+      user_id: 'User ID:',
+      provider: 'Sign-in method:',
       role: 'Role:',
       auth_status: 'Auth Status:',
-      verified: 'Verified',
-      integration_notice_title: 'Integration Successful:',
-      integration_notice_desc: 'Demo app is securely connected and authenticated via Auth Service (Project 1) using OAuth 2.0 PKCE.',
+      verified: 'Session authenticated',
+      email_status: 'Email:',
+      email_verified: 'Verified',
+      email_unverified: 'Unverified',
+      no_verified_email: 'No verified email',
+      integration_notice_title: 'Connected to Auth Service',
+      integration_notice_desc: 'Demo Service uses Auth Service for sign-in. Other apps can use the same one-button flow.',
     },
     api_test: {
-      title: 'Token Verification (Protected API)',
+      title: 'Try a protected API',
       desc_before: 'Call endpoint',
-      desc_after: 'with your session cookie (or Bearer token) to verify access via Auth Service.',
-      btn_call: 'Test Protected API',
+      desc_after: 'to confirm this sign-in can access a protected endpoint.',
+      btn_call: 'Test protected API',
     }
   },
   vi: {
     nav: {
-      brand_title: 'Cổng Khách Hàng',
-      brand_tag: 'Tích Hợp Xác Thực',
-      app_desc: '— Minh Họa Tích Hợp OAuth với Auth Service',
+      brand_title: 'Demo Service',
+      brand_tag: 'Ứng dụng mẫu',
+      app_desc: '— Đăng nhập qua Auth Service',
     },
     auth: {
-      title: 'Đăng Nhập Tài Khoản',
-      subtitle: 'Đăng nhập nhanh chóng và bảo mật qua mạng xã hội',
-      btn_google: 'Đăng nhập bằng Google',
-      btn_facebook: 'Đăng nhập bằng Facebook',
-      provider_disabled: 'Đang vô hiệu hóa trong Cài đặt Ứng dụng',
-      footer_note: 'Xác thực trực tiếp qua luồng OAuth do Auth Service điều phối.',
+      title: 'Đăng nhập vào Demo Service',
+      subtitle: 'Chọn cách đăng nhập trên trang Auth Service.',
+      btn_login: 'Đăng nhập',
+      footer_note: 'Sau khi đăng nhập, bạn sẽ quay lại Demo Service.',
     },
     btn: {
-      sign_out: 'Đăng Xuất',
+      sign_out: 'Đăng xuất',
       signing_out: 'Đang đăng xuất…',
     },
     modal_logout: {
-      title: 'Xác Nhận Đăng Xuất',
+      title: 'Đăng xuất',
       body_prefix: 'Bạn có chắc chắn muốn đăng xuất khỏi',
       body_suffix: ' không?',
-      note: 'Phiên đăng nhập trên cổng khách hàng này sẽ kết thúc. Việc đăng xuất này không làm mất phiên đăng nhập của bạn trên các ứng dụng khác.',
-      btn_cancel: 'Hủy Bỏ (Esc)',
-      btn_confirm: 'Đăng Xuất Ngay',
+      note: 'Phiên đăng nhập tại Demo Service sẽ kết thúc. Các ứng dụng khác vẫn giữ phiên của chúng.',
+      btn_cancel: 'Hủy',
+      btn_confirm: 'Đăng xuất',
     },
     toasts: {
-      oauth_redirect: 'Đang chuyển hướng sang trang đăng nhập...',
+      login_redirect: 'Đang chuyển hướng sang trang đăng nhập Auth Service...',
       signed_in: 'Chào mừng trở lại,',
       signed_out: 'Đã đăng xuất thành công.',
-      not_enabled: 'Phương thức này hiện chưa được mở. Vui lòng liên hệ quản trị viên.',
       sync_error: 'Không thể xác thực phiên đăng nhập với máy chủ. Vui lòng thử lại.',
     },
     status: {
       checking: 'Đang kiểm tra…',
-      online: 'Hệ Thống Trực Tuyến',
-      connected: 'Hệ Thống Trực Tuyến',
-      disconnected: 'Mất Kết Nối',
-      offline: 'Ngoại Tuyến',
+      online: 'Đã kết nối',
+      connected: 'Đã kết nối',
+      disconnected: 'Mất kết nối',
+      offline: 'Ngoại tuyến',
     },
     profile: {
-      title: 'Thông Tin Khách Hàng (AppUser)',
-      user_id: 'User ID (AppUser):',
-      provider: 'Phương Thức:',
-      role: 'Vai Trò:',
-      auth_status: 'Xác Thực:',
-      verified: 'Đã Xác Thực',
-      integration_notice_title: 'Tích Hợp Thành Công:',
-      integration_notice_desc: 'Ứng dụng Demo đã kết nối và xác thực an toàn qua Auth Service (Project 1) bằng giao thức OAuth 2.0 PKCE.',
+      title: 'Hồ sơ của bạn',
+      user_id: 'Mã người dùng:',
+      provider: 'Cách đăng nhập:',
+      role: 'Vai trò:',
+      auth_status: 'Trạng thái:',
+      verified: 'Phiên đã xác thực',
+      email_status: 'Email:',
+      email_verified: 'Đã xác minh',
+      email_unverified: 'Chưa xác minh',
+      no_verified_email: 'Chưa có email xác minh',
+      integration_notice_title: 'Đã kết nối Auth Service',
+      integration_notice_desc: 'Demo Service dùng Auth Service để đăng nhập. Ứng dụng khác cũng có thể tích hợp luồng một nút này.',
     },
     api_test: {
-      title: 'Kiểm Chứng Token (Protected API)',
+      title: 'Thử API cần đăng nhập',
       desc_before: 'Gọi endpoint',
-      desc_after: 'bằng cookie phiên (hoặc Bearer token) để xác thực quyền truy cập qua Auth Service.',
-      btn_call: 'Thử Gọi API Bảo Vệ',
+      desc_after: 'để kiểm tra phiên đăng nhập có quyền truy cập API này.',
+      btn_call: 'Thử API',
     }
   }
 };
@@ -130,7 +132,6 @@ const state = {
   lang: localStorage.getItem('demo_lang') || 'vi',
   bootPending: false,
   user: null, // Fail-closed: always initialize unauthenticated; authenticated state is rendered only after successful GET /auth/me with cookie
-  providers: [],
   handshake: null,
   handshakeStatus: null,
   oauthBusy: false,
@@ -173,7 +174,6 @@ function setLanguage(lang) {
     el.textContent = t(key);
   });
 
-  renderProvidersList(state.providers);
   updateAuthUI();
   updateHandshakeUI();
 }
@@ -228,7 +228,12 @@ function updateAuthUI() {
 
     const displayName = state.user.name || state.user.email?.split('@')[0] || 'User';
     if (nameEl) nameEl.textContent = displayName;
-    if (emailEl) emailEl.textContent = state.user.email || 'N/A';
+    if (emailEl) emailEl.textContent = state.user.email || t('profile.no_verified_email');
+    const emailStatusEl = document.getElementById('user-email-status');
+    if (emailStatusEl) {
+      emailStatusEl.textContent = t(state.user.emailVerified === true ? 'profile.email_verified' : 'profile.email_unverified');
+      emailStatusEl.className = `badge ${state.user.emailVerified === true ? 'badge-success' : 'badge-neutral'}`;
+    }
     if (idEl) idEl.textContent = state.user.id || state.user.sub || 'N/A';
 
     if (providerEl) {
@@ -350,8 +355,8 @@ async function handleUrlCallback() {
     window.history.replaceState({}, document.title, window.location.pathname);
     showToast(
       err === 'oauth_cancelled'
-        ? (state.lang === 'vi' ? 'Đã hủy đăng nhập qua nhà cung cấp.' : 'Sign-in cancelled by user.')
-        : (state.lang === 'vi' ? `Đăng nhập qua nhà cung cấp thất bại: ${err}` : `Sign-in failed: ${err}`),
+        ? (state.lang === 'vi' ? 'Đã hủy đăng nhập.' : 'Sign-in cancelled.')
+        : (state.lang === 'vi' ? `Đăng nhập thất bại: ${err}` : `Sign-in failed: ${err}`),
       'error'
     );
   }
@@ -473,6 +478,7 @@ async function testProtectedApi() {
         user: {
           id: data.user.id || data.user.userId,
           email: data.user.email,
+          emailVerified: data.user.emailVerified === true,
         },
         timestamp: data.timestamp,
       } : data;
@@ -491,7 +497,7 @@ async function testProtectedApi() {
     };
 
     if (res.ok) {
-      const okLabel = state.lang === 'vi' ? 'Đã xác thực' : 'Verified';
+      const okLabel = state.lang === 'vi' ? 'Phiên đã xác thực' : 'Session authenticated';
       setStatusBadge('is-success', `HTTP ${res.status} OK (${okLabel})`);
       showToast(state.lang === 'vi' ? 'Xác thực API bảo vệ thành công!' : 'Protected API verified successfully!');
     } else if (res.status === 403) {
@@ -513,73 +519,22 @@ async function testProtectedApi() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// OAUTH INITIATION
+// CENTRALIZED LOGIN INITIATION
 // ─────────────────────────────────────────────────────────────────────────────
-async function loginWithProvider(provider = 'google') {
+async function startCentralLogin() {
   if (state.oauthBusy) return;
 
-  const prov = (state.providers || []).find(p => (p.provider || '').toLowerCase() === provider.toLowerCase());
-  if (prov && !prov.enabled) {
-    showToast(t('toasts.not_enabled'), 'error');
-    return;
-  }
-
   state.oauthBusy = true;
-  const googleBtn = document.getElementById('btn-oauth-google');
-  const fbBtn = document.getElementById('btn-oauth-facebook');
-  if (googleBtn) googleBtn.disabled = true;
-  if (fbBtn) fbBtn.disabled = true;
+  const loginBtn = document.getElementById('btn-login-central');
+  if (loginBtn) loginBtn.disabled = true;
+
   try {
-    showToast(t('toasts.oauth_redirect'));
-    window.location.assign(`${API_BASE}/auth/login/${encodeURIComponent(provider.toLowerCase())}`);
+    showToast(t('toasts.login_redirect'));
+    window.location.assign(`${API_BASE}/auth/login`);
   } catch (error) {
     state.oauthBusy = false;
-    renderProvidersList(state.providers);
-    showToast(error.message || 'Không thể mở trang đăng nhập.', 'error');
-  }
-}
-
-async function refreshProviders() {
-  try {
-    const res = await fetch(`${API_BASE}/auth/providers`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    state.providers = Array.isArray(data) ? data : [];
-    renderProvidersList(state.providers);
-  } catch (err) {
-    console.warn('Failed to load providers:', err.message);
-  }
-}
-
-function renderProvidersList(providers) {
-  const googleBtn = document.getElementById('btn-oauth-google');
-  const fbBtn = document.getElementById('btn-oauth-facebook');
-  const googleNote = document.getElementById('google-disabled-note');
-  const fbNote = document.getElementById('facebook-disabled-note');
-
-  const googleProv = (providers || []).find(p => (p.provider || '').toLowerCase() === 'google');
-  const fbProv = (providers || []).find(p => (p.provider || '').toLowerCase() === 'facebook');
-
-  if (googleBtn) {
-    const isGoogleEnabled = Boolean(googleProv && googleProv.enabled);
-    googleBtn.disabled = !isGoogleEnabled;
-    if (googleBtn.style) googleBtn.style.opacity = isGoogleEnabled ? '1' : '0.45';
-    googleBtn.title = isGoogleEnabled ? t('auth.btn_google') : t('toasts.not_enabled');
-    if (googleNote) {
-      googleNote.hidden = isGoogleEnabled;
-      if (googleNote.style) googleNote.style.display = isGoogleEnabled ? 'none' : 'block';
-    }
-  }
-
-  if (fbBtn) {
-    const isFbEnabled = Boolean(fbProv && fbProv.enabled);
-    fbBtn.disabled = !isFbEnabled;
-    if (fbBtn.style) fbBtn.style.opacity = isFbEnabled ? '1' : '0.45';
-    fbBtn.title = isFbEnabled ? t('auth.btn_facebook') : t('toasts.not_enabled');
-    if (fbNote) {
-      fbNote.hidden = isFbEnabled;
-      if (fbNote.style) fbNote.style.display = isFbEnabled ? 'none' : 'block';
-    }
+    if (loginBtn) loginBtn.disabled = false;
+    showToast(error.message || (state.lang === 'vi' ? 'Không thể mở trang đăng nhập.' : 'Unable to open sign-in page.'), 'error');
   }
 }
 
@@ -662,7 +617,6 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   await Promise.allSettled([
     checkHandshake(),
-    refreshProviders(),
     syncUserProfile(),
   ]);
 

@@ -152,10 +152,11 @@ export const QuickstartPage: React.FC<QuickstartPageProps> = ({
     }
   };
 
-  const authServiceOrigin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'http://localhost:3000';
+  const authServiceOrigin = window.location.origin;
+  const appRedirectUri = selectedApp?.allowedRedirectUris?.find((uri) => {
+    try { return new URL(uri).pathname === '/auth/callback'; }
+    catch { return false; }
+  }) || 'https://<app-ip-or-host>/auth/callback';
 
   const sdkInstallCmd = `npm install dotenv ${authServiceOrigin}/sdk/auth-service-client-1.1.0.tgz`;
   const sdkInstallLocal = 'npm install dotenv ./auth-service-client-1.1.0.tgz';
@@ -164,7 +165,9 @@ export const QuickstartPage: React.FC<QuickstartPageProps> = ({
 AUTH_SERVICE_URL=${authServiceOrigin}
 APP_ID=${appIdDisplay}
 APP_TOKEN=${appTokenPlaceholder}
-REDIRECT_URI=http://localhost:3001/auth/callback`;
+# Replace the placeholder with your application's actual callback address.
+# It must match Allowed Redirect URIs exactly.
+REDIRECT_URI=${appRedirectUri}`;
 
   const moduleSnippet = `import 'dotenv/config';
 import { Module } from '@nestjs/common';
@@ -200,6 +203,17 @@ export class AppController {
     };
   }
 }`;
+
+  const frontendSnippet = `<!-- Single Sign-In button: opens the shared Auth Service login page -->
+<a href="/auth/login" class="btn-login">Sign In</a>
+
+<!-- Sign out (same-origin POST clears HttpOnly app_session cookie) -->
+<script>
+  async function signOut() {
+    await fetch('/auth/logout', { method: 'POST', credentials: 'include' });
+    window.location.reload();
+  }
+</script>`;
 
   const renderProviderBadge = (
     providerKey: 'google' | 'facebook',
@@ -268,17 +282,17 @@ export class AppController {
               <span className="quickstart-eyebrow-sub">auth-service-client/nest</span>
             </div>
             <h1 className="quickstart-title">
-              {lang === 'vi' ? 'Tích Hợp NestJS SDK' : 'NestJS SDK Quickstart'}
+              {lang === 'vi' ? 'Kết nối ứng dụng với Auth Service' : 'Connect your app to Auth Service'}
             </h1>
             <p className="quickstart-desc">
               {lang === 'vi'
-                ? '4 bước kết nối ứng dụng NestJS với Auth Service qua OAuth 2.0 & cookie phiên an toàn.'
-                : '4 steps to connect a NestJS app to Auth Service with OAuth 2.0 and HttpOnly session cookies.'}
+                ? 'Ứng dụng của bạn chỉ cần một nút Đăng nhập. Auth Service sẽ hiển thị trang chọn mật khẩu, Google hoặc Facebook rồi đưa người dùng trở lại ứng dụng.'
+                : 'Your app needs one sign-in button. Auth Service shows password, Google, and Facebook options, then returns the user to your app.'}
             </p>
 
             <div className="quickstart-provider-chips">
               <span className="quickstart-provider-label">
-                {lang === 'vi' ? 'OAuth Providers:' : 'OAuth Providers:'}
+                {lang === 'vi' ? 'Cách đăng nhập có thể bật:' : 'Available sign-in methods:'}
               </span>
               {renderProviderBadge('google', 'Google', 'badge-status-google')}
               {renderProviderBadge('facebook', 'Facebook', 'badge-status-facebook')}
@@ -347,8 +361,8 @@ export class AppController {
               </h3>
               <p className="quickstart-empty-desc">
                 {lang === 'vi'
-                  ? 'Tạo ứng dụng trước để lấy AppID và cấu hình OAuth.'
-                  : 'Create an application first to obtain an AppID and configure OAuth.'}
+                  ? 'Tạo ứng dụng để lấy AppID/AppToken và khai báo URL quay về sau đăng nhập.'
+                  : 'Create an app to get AppID/AppToken and set its return URL after sign-in.'}
               </p>
               {onOpenCreateApp && (
                 <button
@@ -358,13 +372,20 @@ export class AppController {
                   onClick={onOpenCreateApp}
                 >
                   <IconPlus size={14} />
-                  <span>{lang === 'vi' ? 'Tạo Ứng Dụng Mới' : 'Create Application'}</span>
+                  <span>{lang === 'vi' ? 'Tạo ứng dụng' : 'Create app'}</span>
                 </button>
               )}
             </div>
           )}
         </div>
       </header>
+
+      <div className="quickstart-overview" aria-label={lang === 'vi' ? 'Các bước tích hợp' : 'Integration steps'}>
+        <span>{lang === 'vi' ? '1. Khai báo URL quay về' : '1. Add return URL'}</span>
+        <span>{lang === 'vi' ? '2. Cài SDK' : '2. Install SDK'}</span>
+        <span>{lang === 'vi' ? '3. Kết nối backend' : '3. Connect backend'}</span>
+        <span>{lang === 'vi' ? '4. Đặt nút Đăng nhập' : '4. Add sign-in button'}</span>
+      </div>
 
       <section id="section-sdk-guide">
         {/* STEP 1: Configure Provider & Redirect URI */}
@@ -374,12 +395,12 @@ export class AppController {
               <span className="quickstart-step-num">1</span>
               <div>
                 <h2 className="quickstart-step-heading">
-                  {lang === 'vi' ? 'Cấu hình OAuth & Redirect URI' : 'Configure OAuth & Redirect URI'}
+                  {lang === 'vi' ? 'Khai báo URL quay về' : 'Add your return URL'}
                 </h2>
                 <p className="quickstart-step-sub">
                   {lang === 'vi'
-                    ? 'Thiết lập một lần trên bảng điều khiển trước khi chạy ứng dụng.'
-                    : 'One-time console setup before running your client service.'}
+                    ? 'Sau khi đăng nhập, người dùng sẽ được đưa về đúng URL này trong ứng dụng của bạn.'
+                    : 'After signing in, users return to this exact URL in your app.'}
                 </p>
               </div>
             </div>
@@ -397,20 +418,32 @@ export class AppController {
                   className="btn btn-secondary quickstart-action-btn"
                   onClick={() => navigate(`/console/applications/${selectedApp.id}/oauth`)}
                 >
-                  {lang === 'vi' ? 'Mở OAuth' : 'Open OAuth'}
+                  {lang === 'vi' ? 'Cài đặt đăng nhập' : 'Sign-in settings'}
                 </button>
               </div>
             )}
           </div>
           <ul className="quickstart-checklist">
             <li>
-              {lang === 'vi' ? 'Thêm callback vào Redirect URI allowlist trong Cài đặt: ' : 'Add callback to Redirect URI allowlist in Settings: '}
-              <code className="quickstart-inline-code">http://localhost:3001/auth/callback</code>
+              {lang === 'vi'
+                ? 'Trong Cài đặt, thêm URL này vào danh sách URL quay về được phép. Giá trị phải khớp với REDIRECT_URI trong backend: '
+                : 'In Settings, add this to allowed return URLs. It must match REDIRECT_URI in your backend: '}
+              <code className="quickstart-inline-code">{appRedirectUri}</code>
+              {lang === 'vi'
+                ? '. Khi đổi địa chỉ ứng dụng, cập nhật cả hai nơi.'
+                : '. Update both places if your app address changes.'}
             </li>
             <li>
               {lang === 'vi'
-                ? 'Bật Google hoặc Facebook trong mục Phương thức đăng nhập của ứng dụng.'
-                : 'Enable Google or Facebook in Sign-in Methods for this application.'}
+                ? 'Google/Facebook dùng cấu hình chung của Auth Service khi đã sẵn sàng; bạn không cần tự tạo Client ID/Secret. Chỉ khi chọn credential riêng cho app mới cần khai báo callback '
+                : 'Google/Facebook use Auth Service credentials when ready; you do not need your own Client ID/Secret. Only app-specific credentials require registering '}
+              <code className="quickstart-inline-code">{`${authServiceOrigin}/auth/oauth/<provider>/callback`}</code>
+              {lang === 'vi' ? ' tại provider.' : ' in the provider console.'}
+            </li>
+            <li>
+              {lang === 'vi'
+                ? 'AUTH_PUBLIC_URL là địa chỉ công khai do Auth Service quản lý. Backend ứng dụng của bạn chỉ cần AUTH_SERVICE_URL và REDIRECT_URI như các bước bên dưới.'
+                : 'AUTH_PUBLIC_URL is managed by Auth Service. Your app backend only needs AUTH_SERVICE_URL and REDIRECT_URI as shown below.'}
             </li>
           </ul>
         </article>
@@ -422,7 +455,7 @@ export class AppController {
               <span className="quickstart-step-num">2</span>
               <div>
                 <h2 className="quickstart-step-heading">
-                  {lang === 'vi' ? 'Cài đặt SDK v1.1.0' : 'Install SDK v1.1.0'}
+                  {lang === 'vi' ? 'Cài SDK vào backend' : 'Install the SDK in your backend'}
                 </h2>
                 <p className="quickstart-step-sub">
                   {lang === 'vi'
@@ -507,7 +540,7 @@ export class AppController {
               <span className="quickstart-step-num">3</span>
               <div>
                 <h2 className="quickstart-step-heading">
-                  {lang === 'vi' ? 'Cấu hình .env & đăng ký AuthModule' : 'Configure .env & AuthModule'}
+                  {lang === 'vi' ? 'Kết nối backend với Auth Service' : 'Connect your backend to Auth Service'}
                 </h2>
                 <p className="quickstart-step-sub">
                   {lang === 'vi'
@@ -541,6 +574,11 @@ export class AppController {
               </button>
             </div>
             <pre id="snippet-sdk-env" className="quickstart-code-pre">{envSnippet}</pre>
+            <p className="quickstart-fallback-hint">
+              {lang === 'vi'
+                ? 'AUTH_SERVICE_URL là địa chỉ Auth Service bạn đang mở. REDIRECT_URI là URL quay về ứng dụng của bạn; khai báo đúng URL đó trong Cài đặt ứng dụng. AppToken chỉ lưu ở backend.'
+                : 'AUTH_SERVICE_URL is the Auth Service address you are using. REDIRECT_URI is your app return URL; register that exact URL in App Settings. Keep AppToken on the backend.'}
+            </p>
           </div>
 
           <div className="quickstart-code-section quickstart-code-section--dark">
@@ -548,7 +586,9 @@ export class AppController {
               <div className="quickstart-code-title">
                 <span className="quickstart-code-filename">app.module.ts</span>
                 <span className="quickstart-code-comment">
-                  {lang === 'vi' ? 'Tự động tạo /auth/login/*, /auth/callback, /auth/logout' : 'Auto-registers /auth/* routes'}
+                  {lang === 'vi'
+                    ? 'Tự động tạo GET /auth/login, /auth/callback, /auth/logout (+ /auth/login/* tương thích)'
+                    : 'Auto-registers GET /auth/login, /auth/callback, /auth/logout (+ legacy /auth/login/*)'}
                 </span>
               </div>
               <button
@@ -566,22 +606,27 @@ export class AppController {
               </button>
             </div>
             <pre id="snippet-sdk-init" className="quickstart-code-pre quickstart-code-pre--light">{moduleSnippet}</pre>
+            <p className="quickstart-fallback-hint">
+              {lang === 'vi'
+                ? 'publicAppUrl lấy địa chỉ gốc từ REDIRECT_URI để kiểm tra bảo mật và đưa người dùng về đúng ứng dụng.'
+                : 'publicAppUrl derives the app origin from REDIRECT_URI for security checks and the return flow.'}
+            </p>
           </div>
         </article>
 
-        {/* STEP 4: AuthGuard & SDK Routes */}
+        {/* STEP 4: AuthGuard, One-Button Frontend & SDK Routes */}
         <article className="quickstart-card" id="step-use-auth-guard">
           <div className="quickstart-card-header">
             <div className="quickstart-step-title-area">
               <span className="quickstart-step-num">4</span>
               <div>
                 <h2 className="quickstart-step-heading">
-                  {lang === 'vi' ? 'Bảo vệ API với AuthGuard & các tuyến SDK' : 'Protect Routes with AuthGuard & SDK Routes'}
+                  {lang === 'vi' ? 'Đặt một nút Đăng nhập' : 'Add one sign-in button'}
                 </h2>
                 <p className="quickstart-step-sub">
                   {lang === 'vi'
-                    ? 'Gắn @UseGuards(AuthGuard) để lấy @CurrentUser(); gọi 4 tuyến /auth/* có sẵn ở frontend.'
-                    : 'Attach @UseGuards(AuthGuard) with @CurrentUser() and use the 4 built-in /auth/* routes.'}
+                    ? 'Frontend chỉ gọi GET /auth/login. SDK xử lý chuyển hướng và phiên; dùng AuthGuard cho API cần đăng nhập.'
+                    : 'Your frontend calls only GET /auth/login. The SDK handles redirects and sessions; use AuthGuard on protected APIs.'}
                 </p>
               </div>
             </div>
@@ -609,11 +654,38 @@ export class AppController {
             <pre id="snippet-sdk-guard" className="quickstart-code-pre quickstart-code-pre--light">{guardSnippet}</pre>
           </div>
 
+          <div className="quickstart-code-section quickstart-code-section--dark quickstart-code-divider">
+            <div className="quickstart-code-header">
+              <div className="quickstart-code-title">
+                <span className="quickstart-code-filename quickstart-code-filename--primary">login-button.html</span>
+                <span className="quickstart-code-comment">
+                  {lang === 'vi'
+                    ? 'Khuyến nghị: một nút duy nhất trỏ tới GET /auth/login'
+                    : 'Recommended: single button pointing to GET /auth/login'}
+                </span>
+              </div>
+              <button
+                type="button"
+                id="btn-copy-sdk-frontend"
+                className={`quickstart-copy-btn ${copiedKey === 'sdkfrontend' ? 'quickstart-copy-btn--copied' : ''}`}
+                onClick={() => copyToClipboard(frontendSnippet, 'login-button.html', 'sdkfrontend')}
+              >
+                {copiedKey === 'sdkfrontend' ? <IconCheck size={13} /> : <IconCopy size={13} />}
+                <span>
+                  {copiedKey === 'sdkfrontend'
+                    ? (lang === 'vi' ? 'Đã chép' : 'Copied')
+                    : (lang === 'vi' ? 'Sao chép' : 'Copy')}
+                </span>
+              </button>
+            </div>
+            <pre id="snippet-sdk-frontend" className="quickstart-code-pre quickstart-code-pre--light">{frontendSnippet}</pre>
+          </div>
+
           <div id="table-adapter-endpoints" className="quickstart-endpoints-container">
             <div className="quickstart-endpoints-header">
               <IconGlobe size={15} />
               <h3 className="quickstart-endpoints-title">
-                {lang === 'vi' ? '4 tuyến /auth/* tự động' : '4 Built-in /auth/* Routes'}
+                {lang === 'vi' ? '5 tuyến /auth/* tự động' : '5 Built-in /auth/* Routes'}
               </h3>
             </div>
             <div className="quickstart-table-wrapper">
@@ -628,13 +700,15 @@ export class AppController {
                 <tbody>
                   <tr>
                     <td><span className="quickstart-method-tag quickstart-method-tag--get">GET</span></td>
-                    <td className="quickstart-endpoint-path">/auth/login/google</td>
-                    <td>{lang === 'vi' ? 'Bắt đầu đăng nhập Google' : 'Start Google OAuth sign-in'}</td>
-                  </tr>
-                  <tr>
-                    <td><span className="quickstart-method-tag quickstart-method-tag--get">GET</span></td>
-                    <td className="quickstart-endpoint-path">/auth/login/facebook</td>
-                    <td>{lang === 'vi' ? 'Bắt đầu đăng nhập Facebook' : 'Start Facebook OAuth sign-in'}</td>
+                    <td className="quickstart-endpoint-path">/auth/login</td>
+                    <td>
+                      <span className="quickstart-route-badge quickstart-route-badge--recommended">
+                        {lang === 'vi' ? 'Khuyến nghị' : 'Recommended'}
+                      </span>{' '}
+                      {lang === 'vi'
+                        ? 'Khởi tạo đăng nhập tập trung (POST /auth/flows) và mở trang đăng nhập chung của Auth Service (email/mật khẩu + Google/Facebook đang bật của app)'
+                        : 'Starts centralized login (POST /auth/flows) and opens the shared Auth Service login page (email/password + enabled per-app Google/Facebook)'}
+                    </td>
                   </tr>
                   <tr>
                     <td><span className="quickstart-method-tag quickstart-method-tag--get">GET</span></td>
@@ -645,6 +719,30 @@ export class AppController {
                     <td><span className="quickstart-method-tag quickstart-method-tag--post">POST</span></td>
                     <td className="quickstart-endpoint-path">/auth/logout</td>
                     <td>{lang === 'vi' ? 'Đăng xuất (kiểm tra CSRF & xóa cookie)' : 'Sign out (CSRF-protected cookie clear)'}</td>
+                  </tr>
+                  <tr>
+                    <td><span className="quickstart-method-tag quickstart-method-tag--get">GET</span></td>
+                    <td className="quickstart-endpoint-path">/auth/login/google</td>
+                    <td>
+                      <span className="quickstart-route-badge quickstart-route-badge--compat">
+                        {lang === 'vi' ? 'Chỉ tương thích' : 'Compatibility only'}
+                      </span>{' '}
+                      {lang === 'vi'
+                        ? 'Đường cũ đi thẳng tới Google; chỉ dùng khi cần tương thích'
+                        : 'Legacy direct Google route; use only for compatibility'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span className="quickstart-method-tag quickstart-method-tag--get">GET</span></td>
+                    <td className="quickstart-endpoint-path">/auth/login/facebook</td>
+                    <td>
+                      <span className="quickstart-route-badge quickstart-route-badge--compat">
+                        {lang === 'vi' ? 'Chỉ tương thích' : 'Compatibility only'}
+                      </span>{' '}
+                      {lang === 'vi'
+                        ? 'Đường cũ đi thẳng tới Facebook; chỉ dùng khi cần tương thích'
+                        : 'Legacy direct Facebook route; use only for compatibility'}
+                    </td>
                   </tr>
                 </tbody>
               </table>

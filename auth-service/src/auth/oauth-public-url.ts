@@ -6,7 +6,7 @@ export function getAuthPublicUrl(): string {
   if (process.env.NODE_ENV === 'production' && !configured) {
     throw new Error('AUTH_PUBLIC_URL is required in production');
   }
-  const value = configured || `http://localhost:${process.env.PORT || '3000'}`;
+  const value = configured || `http://localhost:${process.env.PORT || '2410'}`;
   let url: URL;
   try { url = new URL(value); } catch { throw new Error('Invalid AUTH_PUBLIC_URL'); }
   const local = ['localhost', '127.0.0.1'].includes(url.hostname);
@@ -17,6 +17,21 @@ export function getAuthPublicUrl(): string {
   return url.origin;
 }
 
+export function getCorsOrigins(): string[] | true {
+  const configured = process.env.CORS_ORIGIN?.split(',').map(origin => origin.trim()).filter(Boolean);
+  if (configured?.length) {
+    if (process.env.NODE_ENV === 'production' && configured.includes('*')) {
+      throw new Error('CORS_ORIGIN must list explicit origins in production');
+    }
+    return configured;
+  }
+  return process.env.NODE_ENV === 'production' ? [getAuthPublicUrl()] : true;
+}
+
 export function getOAuthCallbackUrl(provider: OAuthProviderType): string {
   return `${getAuthPublicUrl()}/auth/oauth/${provider.toLowerCase()}/callback`;
+}
+
+export function getPlatformOAuthCallbackUrl(provider: OAuthProviderType): string {
+  return `${getAuthPublicUrl()}/auth/platform/oauth/${provider.toLowerCase()}/callback`;
 }

@@ -8,6 +8,7 @@ interface PasswordInputProps {
   placeholder?: string;
   required?: boolean;
   minLength?: number;
+  maxLength?: number;
   autoComplete?: string;
   disabled?: boolean;
 }
@@ -20,6 +21,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   placeholder = '••••••••',
   required = true,
   minLength,
+  maxLength,
   autoComplete,
   disabled = false,
 }) => {
@@ -36,6 +38,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
         onChange={onChange}
         required={required}
         minLength={minLength}
+        maxLength={maxLength}
         placeholder={placeholder}
         autoComplete={autoComplete}
         disabled={disabled}

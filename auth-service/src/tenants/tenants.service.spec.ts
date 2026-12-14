@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role, TenantJoinRequestStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { buildSyntheticFacebookEmail } from '../auth/synthetic-email.js';
 import { TenantsService } from './tenants.service.js';
 
 describe('TenantsService (Unit)', () => {
@@ -1119,6 +1120,41 @@ describe('TenantsService (Unit)', () => {
       mockPrisma.tenant.findUnique.mockResolvedValueOnce({ id: 'tenant-1', ownerUserId: 'owner-1' });
 
       await expect(service.getMembers('user-1', 'tenant-1')).rejects.toThrow(ForbiddenException);
+    });
+
+    it('projects synthetic @oauth.invalid emails to null in getMembers, lookup, and TenantAuditLog reasons', async () => {
+      const synthetic = buildSyntheticFacebookEmail('platform:facebook:fb', 'asid-7');
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ ...mockUser, tenantId: null });
+      mockPrisma.tenant.findUnique.mockResolvedValueOnce({
+        id: 'tenant-1',
+        name: 'FB Tenant',
+        description: null,
+        owner: { id: 'fb-owner-1', email: synthetic, name: 'FB Owner' },
+        _count: { users: 1 },
+      });
+      const lookupRes = await service.lookup('user-1', 'tenant-1');
+      expect(lookupRes.ownerEmail).toBeNull();
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ ...mockUser, tenantId: 'tenant-1' });
+      mockPrisma.tenant.findUnique.mockResolvedValueOnce({ id: 'tenant-1', ownerUserId: 'fb-owner-1' });
+      mockPrisma.user.findMany.mockResolvedValueOnce([
+        { id: 'fb-owner-1', email: synthetic, name: 'FB Owner', createdAt: new Date() },
+      ]);
+      const membersRes = await service.getMembers('user-1', 'tenant-1');
+      expect(membersRes[0].email).toBeNull();
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: 'fb-member-1', email: synthetic, name: 'FB Leaver', tenantId: mockTenant.id });
+      mockPrisma.tenant.findUnique.mockResolvedValueOnce(mockTenant);
+      mockPrisma.user.update.mockResolvedValueOnce({ id: 'fb-member-1', tenantId: null });
+      mockPrisma.tenantAuditLog.create.mockResolvedValueOnce({});
+      await service.leave('fb-member-1');
+      expect(mockPrisma.tenantAuditLog.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          action: 'MEMBER_LEFT',
+          reason: expect.not.stringContaining('.invalid'),
+        }),
+      });
     });
   });
 });

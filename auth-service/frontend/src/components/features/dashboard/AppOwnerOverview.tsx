@@ -85,7 +85,7 @@ export const AppOwnerOverview: React.FC<AppOwnerOverviewProps> = ({
           </div>
           <div>
             <h2 className="panel-title">
-              {lang === 'vi' ? 'Ứng Dụng Gần Đây' : 'Recent Applications'}
+              {lang === 'vi' ? 'Ứng dụng gần đây' : 'Recent apps'}
             </h2>
             <p className="card-subtitle">
               {lang === 'vi'
@@ -101,7 +101,7 @@ export const AppOwnerOverview: React.FC<AppOwnerOverviewProps> = ({
           onClick={onGoToApps}
           id="appowner-btn-view-all"
         >
-          <span>{lang === 'vi' ? 'Xem Tất Cả' : 'View All'}</span>
+          <span>{lang === 'vi' ? 'Xem tất cả' : 'View all'}</span>
         </button>
       </div>
 
@@ -110,11 +110,11 @@ export const AppOwnerOverview: React.FC<AppOwnerOverviewProps> = ({
         data={recentApps}
         keyExtractor={(app) => app.id}
         loading={loading}
-        emptyTitle={lang === 'vi' ? 'Bạn chưa tạo ứng dụng client nào.' : 'No applications found.'}
+        emptyTitle={lang === 'vi' ? 'Bạn chưa có ứng dụng nào' : 'You have no apps yet'}
         emptyDescription={
           lang === 'vi'
-            ? 'Hãy tạo ứng dụng đầu tiên để sinh cặp định danh AppID và AppToken kết nối microservice.'
-            : 'Create your first application to generate credentials.'
+            ? 'Tạo ứng dụng để lấy AppID/AppToken và kết nối với Auth Service.'
+            : 'Create an app to get AppID/AppToken and connect to Auth Service.'
         }
         emptyAction={
           onOpenCreateApp && (
@@ -124,7 +124,7 @@ export const AppOwnerOverview: React.FC<AppOwnerOverviewProps> = ({
               onClick={onOpenCreateApp}
             >
               <IconPlus size={14} />
-              <span>{lang === 'vi' ? 'Tạo Ứng Dụng Đầu Tiên' : 'Create Your First App'}</span>
+              <span>{lang === 'vi' ? 'Tạo ứng dụng' : 'Create app'}</span>
             </button>
           )
         }

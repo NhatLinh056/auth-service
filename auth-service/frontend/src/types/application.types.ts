@@ -11,7 +11,7 @@ export interface Application {
   userId: string;
   user?: {
     id: string;
-    email: string;
+    email: string | null;
     name?: string | null;
   };
   createdAt: string;
@@ -32,7 +32,7 @@ export interface UpdateAppPayload {
 
 export interface AppUserIdentity {
   provider: string;
-  email: string;
+  email: string | null;
   createdAt: string;
 }
 
@@ -40,7 +40,7 @@ export interface AppUser {
   id: string;
   applicationId: string;
   userId?: string | null;
-  email: string;
+  email: string | null;
   name?: string | null;
   avatarUrl?: string | null;
   role: string;
@@ -48,10 +48,11 @@ export interface AppUser {
   updatedAt: string;
   provider?: string | null;
   lastLoginMethod?: string | null;
+  lastLoginAt?: string | null;
   identities?: AppUserIdentity[];
   user?: {
     id: string;
-    email: string;
+    email: string | null;
     name?: string | null;
     tenantId?: string | null;
     tenant?: {

@@ -9,6 +9,7 @@ import { AppOAuthSubTab } from './AppOAuthSubTab';
 import { AppSettingsSubTab } from './AppSettingsSubTab';
 import { SkeletonTable } from '../../common/SkeletonTable';
 import { IconAlertTriangle, IconArrowLeft, IconCode, IconCopy } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 
 export type AppSubTabType = 'users' | 'oauth' | 'settings';
 
@@ -146,8 +147,8 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
 
           <h2 className="section-title" style={{ margin: '0 0 8px' }}>
             {errorStatus === 403
-              ? (lang === 'vi' ? '403 — Không Có Quyền Truy Cập' : '403 — Access Forbidden')
-              : (lang === 'vi' ? '404 — Ứng Dụng Không Tồn Tại' : '404 — Application Not Found')}
+              ? (lang === 'vi' ? 'Bạn không có quyền xem ứng dụng này' : 'You cannot access this app')
+              : (lang === 'vi' ? 'Không tìm thấy ứng dụng' : 'App not found')}
           </h2>
 
           <p className="page-subtitle" style={{ margin: '0 auto 24px' }}>
@@ -160,7 +161,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
             onClick={() => navigate('/console/applications')}
           >
             <IconArrowLeft size={15} />
-            <span>{lang === 'vi' ? 'Quay lại Danh Sách Ứng Dụng' : 'Back to Applications'}</span>
+            <span>{lang === 'vi' ? 'Về danh sách ứng dụng' : 'Back to apps'}</span>
           </button>
         </div>
       </div>
@@ -168,7 +169,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
   }
 
   const isActive = app.status === 'ACTIVE';
-  const ownerEmail = app.user?.email || '—';
+  const ownerEmail = formatUserIdentifier(app.user, lang);
 
   return (
     <div className="tab-content active page-container" id="app-detail-page">
@@ -182,11 +183,11 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
             id="btn-back-to-app-list"
           >
             <IconArrowLeft size={14} />
-            <span>{lang === 'vi' ? 'Danh Sách Ứng Dụng' : 'Applications List'}</span>
+            <span>{lang === 'vi' ? 'Ứng dụng' : 'Apps'}</span>
           </button>
           <span className="breadcrumb-separator">/</span>
           <span className="breadcrumb-item current">
-            {lang === 'vi' ? 'Chi Tiết Ứng Dụng' : 'App Details'}
+            {lang === 'vi' ? 'Chi tiết ứng dụng' : 'App details'}
           </span>
         </div>
 
@@ -197,7 +198,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
           id="btn-go-to-quickstart"
         >
           <IconCode size={14} />
-          <span>{lang === 'vi' ? 'Hướng Dẫn Tích Hợp' : 'Integration Quickstart'}</span>
+          <span>{lang === 'vi' ? 'Hướng dẫn tích hợp' : 'Integration guide'}</span>
         </button>
       </div>
 
@@ -251,7 +252,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
           className={`sub-tab-item ${activeSubTab === 'users' ? 'active' : ''}`}
           onClick={() => handleSwitchTab('users')}
         >
-          {lang === 'vi' ? 'Khách Hàng (AppUsers)' : 'Users (AppUsers)'}
+          {lang === 'vi' ? 'Người dùng ứng dụng' : 'App users'}
         </button>
 
         <button
@@ -262,7 +263,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
           className={`sub-tab-item ${activeSubTab === 'oauth' ? 'active' : ''}`}
           onClick={() => handleSwitchTab('oauth')}
         >
-          {lang === 'vi' ? 'Phương Thức OAuth (Google / Facebook)' : 'OAuth Providers'}
+          {lang === 'vi' ? 'Cách đăng nhập' : 'Sign-in methods'}
         </button>
 
         <button
@@ -273,7 +274,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({
           className={`sub-tab-item ${activeSubTab === 'settings' ? 'active' : ''}`}
           onClick={() => handleSwitchTab('settings')}
         >
-          {lang === 'vi' ? 'Cài Đặt & Vùng Nguy Hiểm' : 'Settings & Danger Zone'}
+          {lang === 'vi' ? 'Cài đặt' : 'Settings'}
         </button>
       </div>
 

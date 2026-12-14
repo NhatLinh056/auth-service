@@ -29,8 +29,8 @@ export const TenantOverview: React.FC<TenantOverviewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <h2 className="card-title">
               {tenant
-                ? `${lang === 'vi' ? 'Không gian doanh nghiệp' : 'Tenant Workspace'} — ${tenant.name}`
-                : (lang === 'vi' ? 'Không Gian Doanh Nghiệp' : 'Tenant Workspace')}
+                ? `${lang === 'vi' ? 'Doanh nghiệp của tôi' : 'My organization'} — ${tenant.name}`
+                : (lang === 'vi' ? 'Doanh nghiệp của tôi' : 'My organization')}
             </h2>
             {tenant && (
               <span className={`badge ${tenant.isOwner ? 'badge-primary' : 'badge-success'}`}>
@@ -58,8 +58,8 @@ export const TenantOverview: React.FC<TenantOverviewProps> = ({
                   ? `Đang chờ phê duyệt gia nhập ${pending.tenant?.name || pending.tenantId}.`
                   : `Pending approval for ${pending.tenant?.name || pending.tenantId}.`)
               : (lang === 'vi'
-                  ? 'Bạn chưa thuộc doanh nghiệp nào — tạo mới hoặc xin gia nhập theo Tenant ID.'
-                  : 'Not affiliated with any tenant — create one or request access by Tenant ID.')}
+                  ? 'Bạn chưa tham gia doanh nghiệp. Hãy tạo mới hoặc xin gia nhập bằng Tenant ID.'
+                  : 'You have not joined an organization. Create one or request access with its Tenant ID.')}
           </p>
         </div>
       </div>
@@ -72,10 +72,10 @@ export const TenantOverview: React.FC<TenantOverviewProps> = ({
       >
         <span>
           {tenant
-            ? (lang === 'vi' ? 'Quản lý doanh nghiệp' : 'Manage Tenant')
+            ? (lang === 'vi' ? 'Quản lý doanh nghiệp' : 'Manage organization')
             : pending
-            ? (lang === 'vi' ? 'Xem yêu cầu' : 'View Request')
-            : (lang === 'vi' ? 'Khám phá doanh nghiệp' : 'Open Tenant Workspace')}
+            ? (lang === 'vi' ? 'Xem yêu cầu' : 'View request')
+            : (lang === 'vi' ? 'Tạo hoặc tham gia' : 'Create or join')}
         </span>
       </button>
     </div>

@@ -7,6 +7,7 @@ import { IconAlertTriangle, IconInfo, IconLock, IconShield, IconX, IconZap } fro
 import { useModalA11y } from '../../hooks/useModalA11y';
 import { rolesService } from '../../services/roles.service';
 import type { User, Role } from '../../types/auth.types';
+import { formatUserIdentifier } from '../../utils/format-user';
 
 interface AssignRoleModalProps {
   user: User | null;
@@ -67,8 +68,8 @@ export const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
       const roleText = selectedRole === 'ADMIN' ? 'ADMIN (Quản trị viên)' : 'USER (Người dùng thường)';
       showToast(
         vi
-          ? `Đã cập nhật vai trò ${roleText} cho ${user.email}.`
-          : `Role successfully updated to ${roleText} for ${user.email}.`,
+          ? `Đã cập nhật vai trò ${roleText} cho ${formatUserIdentifier(user, lang)}.`
+          : `Role successfully updated to ${roleText} for ${formatUserIdentifier(user, lang)}.`,
       );
       onSuccess({ ...user, role: selectedRole });
       setShowConfirm(false);
@@ -122,10 +123,10 @@ export const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
               </div>
               <div>
                 <h3 id="assign-role-modal-title" className="modal-title">
-                  {vi ? 'Thay Đổi Quyền Người Dùng' : 'Change User Role'}
+                  {vi ? 'Đổi quyền người dùng' : 'Change user access'}
                 </h3>
                 <div className="card-subtitle">
-                  {vi ? 'Quản trị vai trò toàn hệ thống' : 'System-wide role management'}
+                  {vi ? 'Quyền này áp dụng trên toàn Auth Service' : 'This access applies across Auth Service'}
                 </div>
               </div>
             </div>
@@ -148,7 +149,7 @@ export const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <span className="form-hint" style={{ marginTop: 0 }}>Email:</span>
-              <span className="mono-tag">{user.email}</span>
+              <span className="mono-tag">{formatUserIdentifier(user, lang)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <span className="form-hint" style={{ marginTop: 0 }}>User ID:</span>
@@ -308,7 +309,7 @@ export const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
               onClick={handleOpenConfirm}
               disabled={loading || isUnchanged || isBlocked}
             >
-              {vi ? 'Xác Nhận Thay Đổi' : 'Confirm Change'}
+              {vi ? 'Lưu quyền' : 'Save access'}
             </button>
           </div>
         </div>
@@ -322,8 +323,8 @@ export const AssignRoleModal: React.FC<AssignRoleModalProps> = ({
           <div>
             <p style={{ margin: '0 0 10px 0' }}>
               {vi
-                ? `Bạn có chắc chắn muốn thay đổi quyền của người dùng ${user.email} từ ${user.role} sang ${selectedRole}?`
-                : `Are you sure you want to change the role for ${user.email} from ${user.role} to ${selectedRole}?`}
+                ? `Bạn có chắc chắn muốn thay đổi quyền của người dùng ${formatUserIdentifier(user, lang)} từ ${user.role} sang ${selectedRole}?`
+                : `Are you sure you want to change the role for ${formatUserIdentifier(user, lang)} from ${user.role} to ${selectedRole}?`}
             </p>
             {selectedRole === 'ADMIN' ? (
               <p className="inline-code-row" style={{ margin: 0, fontSize: 12, color: 'var(--warning)' }}>

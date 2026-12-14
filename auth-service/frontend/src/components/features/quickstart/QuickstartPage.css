@@ -11,14 +11,26 @@
   color: var(--text-main);
 }
 
-/* 1. Compact Header Card */
-.quickstart-header-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 20px 22px;
+.quickstart-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
   margin-bottom: 18px;
-  box-shadow: var(--shadow-sm);
+}
+
+.quickstart-overview span {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Use the same open page header as the rest of Console. */
+.quickstart-header-card {
+  margin-bottom: 20px;
 }
 
 .quickstart-header-top {
@@ -66,7 +78,7 @@
 }
 
 .quickstart-desc {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-muted);
   line-height: 1.5;
   margin: 0 0 14px;
@@ -622,12 +634,37 @@
   color: var(--text-main);
 }
 
+.quickstart-route-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.quickstart-route-badge--recommended {
+  background: var(--primary-subtle);
+  color: var(--primary-ink);
+  border: 1px solid var(--primary-border);
+}
+
+.quickstart-route-badge--compat {
+  background: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
 @media (max-width: 768px) {
+  .quickstart-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .quickstart-page {
     padding: 0 0 32px;
   }
   .quickstart-header-card {
-    padding: 16px;
+    margin-bottom: 20px;
   }
   .quickstart-header-top {
     flex-direction: column;
@@ -666,6 +703,9 @@
 }
 
 @media (max-width: 480px) {
+  .quickstart-overview {
+    grid-template-columns: 1fr;
+  }
   .quickstart-title {
     font-size: 19px;
   }

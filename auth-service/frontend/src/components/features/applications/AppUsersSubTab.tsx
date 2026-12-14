@@ -6,6 +6,7 @@ import { SkeletonTable } from '../../common/SkeletonTable';
 import { EmptyState } from '../../common/EmptyState';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { IconCopy, IconRefresh, IconSearch } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 
 export interface AppUsersSubTabProps {
   app: Application;
@@ -64,8 +65,8 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
       await onDeleteAppUser(deleteTarget.id);
       showToast(
         lang === 'vi'
-          ? `Đã xóa người dùng "${deleteTarget.name || deleteTarget.email}" khỏi ứng dụng.`
-          : `Removed user "${deleteTarget.name || deleteTarget.email}" from application.`,
+          ? `Đã xóa người dùng "${formatUserIdentifier(deleteTarget, lang)}" khỏi ứng dụng.`
+          : `Removed user "${formatUserIdentifier(deleteTarget, lang)}" from application.`,
         'success'
       );
       setDeleteTarget(null);
@@ -90,6 +91,7 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
                 type="text"
                 id="app-users-search"
                 className="search-input"
+                aria-label={lang === 'vi' ? 'Tìm người dùng ứng dụng' : 'Search app users'}
                 placeholder={lang === 'vi' ? 'Tìm theo email, tên...' : 'Search by email, name...'}
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
@@ -109,8 +111,8 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
 
           <span className="results-count-badge">
             {lang === 'vi'
-              ? `Tổng cộng: ${filteredUsers.length} AppUser`
-              : `Total: ${filteredUsers.length} AppUsers`}
+              ? `Hiển thị ${filteredUsers.length} / ${appUsers.length} người dùng`
+              : `Showing ${filteredUsers.length} of ${appUsers.length} users`}
           </span>
         </div>
 
@@ -119,10 +121,11 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
           <table className="data-table">
             <thead>
               <tr>
-                <th>{lang === 'vi' ? 'Khách Hàng / Email' : 'User / Email'}</th>
-                <th>{lang === 'vi' ? 'Phương Thức Đăng Nhập' : 'Last Login Method'}</th>
+                <th>{lang === 'vi' ? 'Người dùng / Email' : 'User / Email'}</th>
+                <th>{lang === 'vi' ? 'Cách đăng nhập gần nhất' : 'Last sign-in method'}</th>
                 <th>AppUser ID</th>
-                <th>{lang === 'vi' ? 'Ngày Tham Gia' : 'Joined App At'}</th>
+                <th>{lang === 'vi' ? 'Ngày tham gia' : 'Joined'}</th>
+                <th>{lang === 'vi' ? 'Đăng nhập gần nhất' : 'Last sign-in'}</th>
                 <th style={{ textAlign: 'right' }}>{t('table.actions')}</th>
               </tr>
             </thead>
@@ -130,32 +133,32 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: 0 }}>
-                    <SkeletonTable rows={4} columns={5} />
+                  <td colSpan={6} style={{ padding: 0 }}>
+                    <SkeletonTable rows={4} columns={6} />
                   </td>
                 </tr>
               ) : appUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: '36px 20px' }}>
+                  <td colSpan={6} style={{ padding: '36px 20px' }}>
                     <EmptyState
                       title={lang === 'vi' ? 'Chưa có người dùng nào thuộc ứng dụng này' : 'No users found for this application'}
                       description={
                         lang === 'vi'
-                          ? 'Khi người dùng đăng nhập vào ứng dụng qua OAuth (Google/Facebook) hoặc tài khoản nền tảng, hồ sơ AppUser của họ sẽ xuất hiện tại đây.'
-                          : 'When users sign in to this application via OAuth or centralized login, their AppUser profile will appear here.'
+                          ? 'Người dùng sẽ xuất hiện ở đây sau khi đăng nhập vào ứng dụng qua Auth Service.'
+                          : 'Users appear here after signing in to this app through Auth Service.'
                       }
                     />
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: '36px 20px' }}>
+                  <td colSpan={6} style={{ padding: '36px 20px' }}>
                     <EmptyState
                       title={t('filter.no_matches')}
                       description={
                         lang === 'vi'
-                          ? 'Không tìm thấy AppUser nào khớp với từ khóa tìm kiếm.'
-                          : 'No AppUsers match your search keyword.'
+                          ? 'Không có người dùng nào khớp với từ khóa tìm kiếm.'
+                          : 'No users match your search.'
                       }
                       action={
                         <button
@@ -195,7 +198,11 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
                   }
 
                   const shortId = u.id ? `${u.id.slice(0, 8)}...${u.id.slice(-6)}` : 'N/A';
-                  const joinedDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—';
+                  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+                  const joinedDate = u.createdAt ? new Date(u.createdAt).toLocaleDateString(locale) : '—';
+                  const lastLogin = u.lastLoginAt
+                    ? new Date(u.lastLoginAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
+                    : (lang === 'vi' ? 'Chưa có dữ liệu' : 'No data yet');
 
                   return (
                     <tr key={u.id}>
@@ -205,7 +212,7 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
                           {u.name || (lang === 'vi' ? 'Khách chưa đặt tên' : 'Unnamed User')}
                         </div>
                         <div className="form-hint" style={{ marginTop: 2 }}>
-                          {u.email}
+                          {formatUserIdentifier(u, lang)}
                         </div>
                       </td>
 
@@ -237,7 +244,11 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
                         {joinedDate}
                       </td>
 
-                      {/* 5. Actions (Delete AppUser) */}
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                        {lastLogin}
+                      </td>
+
+                      {/* 6. Actions (Delete AppUser) */}
                       <td style={{ textAlign: 'right' }}>
                         <button
                           type="button"
@@ -249,7 +260,7 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
                               : 'Remove user from this application'
                           }
                         >
-                          {lang === 'vi' ? 'Xóa khỏi App' : 'Remove'}
+                          {lang === 'vi' ? 'Xóa khỏi ứng dụng' : 'Remove from app'}
                         </button>
                       </td>
                     </tr>
@@ -264,11 +275,11 @@ export const AppUsersSubTab: React.FC<AppUsersSubTabProps> = ({
       {/* Confirm Delete AppUser Dialog */}
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
-        title={lang === 'vi' ? 'Xác nhận xóa AppUser' : 'Confirm AppUser Removal'}
+        title={lang === 'vi' ? 'Xóa người dùng khỏi ứng dụng?' : 'Remove user from app?'}
         message={
           lang === 'vi'
-            ? `Bạn có chắc chắn muốn xóa "${deleteTarget?.name || deleteTarget?.email}" khỏi ứng dụng này? Tài khoản người dùng toàn cục trên Auth Service vẫn được bảo toàn an toàn.`
-            : `Are you sure you want to remove "${deleteTarget?.name || deleteTarget?.email}" from this application? The platform user account will not be deleted.`
+            ? `Bạn có chắc chắn muốn xóa "${formatUserIdentifier(deleteTarget, lang)}" khỏi ứng dụng này? Tài khoản người dùng toàn cục trên Auth Service vẫn được bảo toàn an toàn.`
+            : `Are you sure you want to remove "${formatUserIdentifier(deleteTarget, lang)}" from this application? The platform user account will not be deleted.`
         }
         confirmText={lang === 'vi' ? 'Xóa khỏi ứng dụng' : 'Remove from App'}
         cancelText={lang === 'vi' ? 'Hủy' : 'Cancel'}

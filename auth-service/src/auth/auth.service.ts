@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import { User } from '../generated/prisma/client.js';
@@ -7,6 +12,7 @@ import { UsersService } from '../users/users.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { SetPasswordDto } from './dto/set-password.dto.js';
+import { isReservedSyntheticDomain, toPublicUserEmail } from './synthetic-email.js';
 
 @Injectable()
 export class AuthService {
@@ -25,6 +31,10 @@ export class AuthService {
 
   async register(registerDto: RegisterDto): Promise<Omit<User, 'passwordHash'>> {
     const email = registerDto.email.trim().toLowerCase();
+    if (isReservedSyntheticDomain(email)) {
+      throw new BadRequestException('Địa chỉ email thuộc vùng tên nội bộ không được phép đăng ký');
+    }
+
     // 1. Kiểm tra xem email đã tồn tại hay chưa
     const existingUser = await this.usersService.findByEmail(email);
     if (existingUser) {
@@ -48,10 +58,7 @@ export class AuthService {
     return safeUser;
   }
 
-  async login(loginDto: LoginDto): Promise<{
-    accessToken: string;
-    user: Omit<User, 'passwordHash'>;
-  }> {
+  async verifyCredentials(loginDto: LoginDto): Promise<Omit<User, 'passwordHash'>> {
     // 1. Tìm người dùng theo email
     const user = await this.usersService.findByEmail(loginDto.email.trim().toLowerCase());
     if (!user) {
@@ -70,22 +77,52 @@ export class AuthService {
       throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
     }
 
-    // 3. Tạo payload và ký JWT token
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { passwordHash: _, ...safeUser } = user;
+    return safeUser;
+  }
+
+  async issuePlatformSession(
+    safeUser: Omit<User, 'passwordHash' | 'email'> & { email: string | null },
+  ): Promise<{
+    accessToken: string;
+    user: Omit<User, 'passwordHash' | 'email'> & {
+      email: string | null;
+      emailVerified: boolean;
+    };
+  }> {
+    const publicEmail = toPublicUserEmail(safeUser.email);
+    const emailVerified = Boolean(safeUser.emailVerifiedAt);
+
+    // Tạo payload và ký JWT token cho phiên Console / Platform
     const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
+      sub: safeUser.id,
+      email: publicEmail,
+      emailVerified,
+      role: safeUser.role,
       type: 'platform' as const,
     };
     const accessToken = await this.jwtService.signAsync(payload);
 
-    // 4. Loại bỏ passwordHash và trả về token cùng thông tin user
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _, ...safeUser } = user;
     return {
       accessToken,
-      user: safeUser,
+      user: {
+        ...safeUser,
+        email: publicEmail,
+        emailVerified,
+      },
     };
+  }
+
+  async login(loginDto: LoginDto): Promise<{
+    accessToken: string;
+    user: Omit<User, 'passwordHash' | 'email'> & {
+      email: string | null;
+      emailVerified: boolean;
+    };
+  }> {
+    const safeUser = await this.verifyCredentials(loginDto);
+    return this.issuePlatformSession(safeUser);
   }
 
   logout(): { message: string } {

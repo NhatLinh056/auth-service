@@ -71,7 +71,7 @@ async function seed() {
     );
     const appIdInternal = appRes.rows[0].id;
     await client.query('UPDATE applications SET "allowedRedirectUris" = $1 WHERE id = $2',
-      [[process.env.SEED_REDIRECT_URI || 'http://localhost:3001/'], appIdInternal]);
+      [[process.env.SEED_REDIRECT_URI || 'http://localhost:3001/auth/callback'], appIdInternal]);
     console.log(` Application: "${appRes.rows[0].name}" [${appRes.rows[0].appId}]`);
     console.log(`   Admin Emails: ${appRes.rows[0].adminEmails.join(', ')}`);
 

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { OAuthCallbackResult } from './oauth.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { SharedIdentityService, type AccountLinkProof } from './shared-identity.service.js';
+import { toPublicUserEmail } from './synthetic-email.js';
 
 /** Single-process demo store. Restarts invalidate pending logins; never fail open. */
 @Injectable()
@@ -43,21 +44,27 @@ export class OAuthGrantsService {
     }
     grant.busy = true;
     try {
-      const user = grant.ready
+      const rawUser = grant.ready
         ? { ...await this.identities.membershipForUser(grant.ready.userId, appId, grant.ready.id, grant.ready.provider), provider: grant.ready.provider }
         : await this.identities.resolve(grant.result!, proof);
+      const user = {
+        ...rawUser,
+        email: toPublicUserEmail(rawUser.email),
+      };
       const now = Date.now();
       const effectiveProvider = user.provider || grant.result?.provider || (grant.ready as any)?.provider || 'GOOGLE';
       const accessToken = await this.jwt.signAsync({
         sub: user.id,
         userId: user.userId,
         email: user.email,
+        emailVerified: Boolean((user as any).emailVerified ?? (user as any).emailVerifiedAt),
         role: user.role,
         type: 'app_user',
         appId,
         provider: effectiveProvider,
         iatMs: now,
       });
+      await this.identities.recordAppLogin(user.id, appId);
       this.grants.delete(code);
       return { accessToken, user };
     } catch (error) {

@@ -11,6 +11,7 @@ import { SuperAdminOverview } from './SuperAdminOverview';
 import { AppOwnerOverview } from './AppOwnerOverview';
 import { TenantOverview } from './TenantOverview';
 import { IconPlus } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 
 interface RoleDashboardProps {
   applications: Application[];
@@ -113,11 +114,11 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
       {/* 1. Page Header with Single Primary CTA */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">{lang === 'vi' ? 'Bảng Điều Khiển Tổng Quan' : 'Dashboard Overview'}</h1>
+          <h1 className="page-title">{lang === 'vi' ? 'Tổng quan' : 'Overview'}</h1>
           <p className="page-subtitle">
             {lang === 'vi'
-              ? 'Trung tâm điều hành danh tính, ứng dụng và tổ chức doanh nghiệp.'
-              : 'Command center for identity, applications, and organizations.'}
+              ? 'Xem ứng dụng, doanh nghiệp và trạng thái Auth Service tại một nơi.'
+              : 'See your apps, organization, and Auth Service status in one place.'}
           </p>
         </div>
 
@@ -129,7 +130,7 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
             id="dashboard-cta-create-app"
           >
             <IconPlus size={15} />
-            <span>{lang === 'vi' ? 'Tạo Ứng Dụng' : 'New App'}</span>
+            <span>{lang === 'vi' ? 'Tạo ứng dụng' : 'Create app'}</span>
           </button>
         )}
       </div>
@@ -142,9 +143,9 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
           </div>
           <div>
             <div className="identity-banner-title">
-              <span>{user?.email || 'user@example.com'}</span>
+              <span>{formatUserIdentifier(user, lang)}</span>
               <span className={`badge ${isAdmin ? 'badge-warning' : 'badge-info'}`}>
-                {isAdmin ? 'SUPER ADMIN' : 'PLATFORM USER'}
+                {isAdmin ? (lang === 'vi' ? 'Quản trị viên' : 'Admin') : (lang === 'vi' ? 'Người dùng' : 'User')}
               </span>
             </div>
             <div className="identity-banner-meta">
@@ -165,8 +166,8 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
       {/* 2. Metric Cards Grid (Scene 1) */}
       <div className="stats-grid" style={{ marginBottom: 24 }}>
         {/* Applications Card */}
-        <div className="stat-card stat-card--primary stat-card--clickable" onClick={onGoToApps}>
-          <div className="stat-label">{lang === 'vi' ? 'Ứng Dụng Nền Tảng' : 'Platform Applications'}</div>
+        <div className="stat-card stat-card--primary stat-card--clickable" role="link" tabIndex={0} onClick={onGoToApps} onKeyDown={(event) => { if (event.key === 'Enter') onGoToApps(); }}>
+          <div className="stat-label">{lang === 'vi' ? 'Ứng dụng' : 'Apps'}</div>
           <div className="stat-value" id="overview-apps-count">
             {appsLoading && applications.length === 0 ? (
               <span className="skeleton-bar" style={{ width: 44, height: 28 }} />
@@ -180,15 +181,15 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
             ) : (
               <>
                 <span className="status-dot" style={{ backgroundColor: 'var(--success)', width: 6, height: 6 }} />
-                <span>{`${activeAppsCount}/${applications.length} ${lang === 'vi' ? 'đang hoạt động (ACTIVE)' : 'active'}`}</span>
+                <span>{`${activeAppsCount}/${applications.length} ${lang === 'vi' ? 'đang hoạt động' : 'active'}`}</span>
               </>
             )}
           </div>
         </div>
 
         {/* Tenant Card */}
-        <div className="stat-card stat-card--teal stat-card--clickable" onClick={handleNavigateTenants}>
-          <div className="stat-label">{lang === 'vi' ? 'Doanh Nghiệp Của Tôi' : 'My Tenant'}</div>
+        <div className="stat-card stat-card--teal stat-card--clickable" role="link" tabIndex={0} onClick={handleNavigateTenants} onKeyDown={(event) => { if (event.key === 'Enter') handleNavigateTenants(); }}>
+          <div className="stat-label">{lang === 'vi' ? 'Doanh nghiệp của tôi' : 'My organization'}</div>
           <div
             className="stat-value"
             id="overview-tenant-name"
@@ -200,7 +201,7 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
               tenantContext.tenant.name
             ) : (tenantContext?.pendingRequest || tenantContext?.joinRequest
                 ? (lang === 'vi' ? 'Chờ Duyệt' : 'Pending')
-                : (lang === 'vi' ? 'Chưa Tham Gia' : 'None'))}
+                : (lang === 'vi' ? 'Chưa tham gia' : 'Not joined'))}
           </div>
           <div className="stat-hint">
             {loading && !tenantContext ? (
@@ -215,8 +216,8 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
 
         {/* Global Users Metric (Admin Only) */}
         {isAdmin && (
-          <div className="stat-card stat-card--amber stat-card--clickable" onClick={() => navigate('/console/admin/users')}>
-            <div className="stat-label">{lang === 'vi' ? 'Người Dùng Toàn Hệ Thống' : 'System Users'}</div>
+          <div className="stat-card stat-card--amber stat-card--clickable" role="link" tabIndex={0} onClick={() => navigate('/console/admin/users')} onKeyDown={(event) => { if (event.key === 'Enter') navigate('/console/admin/users'); }}>
+            <div className="stat-label">{lang === 'vi' ? 'Người dùng hệ thống' : 'System users'}</div>
             <div className="stat-value" id="overview-system-users-count">
               {loading ? <span className="skeleton-bar" style={{ width: 48, height: 28 }} /> : globalUsers.length}
             </div>
@@ -224,7 +225,9 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
               {loading ? (
                 <span className="skeleton-bar" style={{ width: 140, height: 14 }} />
               ) : (
-                `${globalUsers.filter((u) => u.role === 'ADMIN').length} Super Admin, ${globalUsers.filter((u) => u.role === 'USER').length} Users`
+                lang === 'vi'
+                  ? `${globalUsers.filter((u) => u.role === 'ADMIN').length} quản trị viên, ${globalUsers.filter((u) => u.role === 'USER').length} người dùng`
+                  : `${globalUsers.filter((u) => u.role === 'ADMIN').length} admins, ${globalUsers.filter((u) => u.role === 'USER').length} users`
               )}
             </div>
           </div>
@@ -232,8 +235,8 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
 
         {/* Global Tenants Metric (Admin Only) */}
         {isAdmin && (
-          <div className="stat-card stat-card--amber stat-card--clickable" onClick={() => navigate('/console/admin/tenants')}>
-            <div className="stat-label">{lang === 'vi' ? 'Tất Cả Doanh Nghiệp' : 'All Tenants'}</div>
+          <div className="stat-card stat-card--amber stat-card--clickable" role="link" tabIndex={0} onClick={() => navigate('/console/admin/tenants')} onKeyDown={(event) => { if (event.key === 'Enter') navigate('/console/admin/tenants'); }}>
+            <div className="stat-label">{lang === 'vi' ? 'Tất cả doanh nghiệp' : 'All organizations'}</div>
             <div className="stat-value" id="overview-all-tenants-count">
               {loading || globalTenantsCount === null ? (
                 <span className="skeleton-bar" style={{ width: 48, height: 28 }} />
@@ -286,19 +289,19 @@ export const RoleDashboard: React.FC<RoleDashboardProps> = ({
             />
             <span>
               {healthStatus.status === 'ok'
-                ? (lang === 'vi' ? 'Trực Tuyến' : 'Online')
+                ? (lang === 'vi' ? 'Đang hoạt động' : 'Online')
                 : healthStatus.status === 'checking'
-                ? (lang === 'vi' ? 'Đang Kiểm Tra...' : 'Verifying...')
-                : (lang === 'vi' ? 'Mất Kết Nối' : 'Offline')}
+                ? (lang === 'vi' ? 'Đang kiểm tra…' : 'Checking…')
+                : (lang === 'vi' ? 'Mất kết nối' : 'Offline')}
             </span>
           </div>
           <div className="stat-hint">
             {healthStatus.status === 'ok'
               ? (lang === 'vi'
-                  ? `Xác thực qua GET /health (DB: ${healthStatus.database})`
-                  : `Verified via GET /health (DB: ${healthStatus.database})`)
+                  ? 'Auth Service và cơ sở dữ liệu đang hoạt động.'
+                  : 'Auth Service and the database are available.')
               : healthStatus.status === 'checking'
-              ? (lang === 'vi' ? 'Đang ping xác minh dịch vụ...' : 'Pinging service endpoint...')
+              ? (lang === 'vi' ? 'Đang kiểm tra kết nối…' : 'Checking connection…')
               : (lang === 'vi' ? 'Lỗi kết nối máy chủ hoặc cơ sở dữ liệu' : 'Service or database unreachable')}
           </div>
         </div>

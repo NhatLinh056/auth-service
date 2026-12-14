@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -90,24 +90,27 @@ export class LoginFlowService {
     flow.busy = true;
     try {
       const member = await this.identities.membershipForUser(userId, flow.appId, undefined, provider);
-      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true, name: true, role: true, tenantId: true } });
+      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
       if (!user) throw new UnauthorizedException('Account no longer exists');
-      const accessToken = await this.jwt.signAsync({ sub: user.id, email: user.email, role: user.role, type: 'platform' });
       const code = this.grants.issueResolved({ ...member, provider }, flow.appId, flow.challenge);
       const target = new URL(flow.redirectUri);
       target.searchParams.set('code', code); target.searchParams.set('state', flow.state);
       this.flows.delete(id);
-      return { redirectUrl: target.href, accessToken, user };
+      return { redirectUrl: target.href };
     } finally { flow.busy = false; }
   }
 
   async password(id: string, email: string, password: string) {
     await this.flow(id);
-    const session = await this.auth.login({ email, password });
-    return this.finish(id, session.user.id, 'PASSWORD');
+    const user = await this.auth.verifyCredentials({ email, password });
+    return this.finish(id, user.id, 'PASSWORD');
   }
 
-  session(id: string, userId: string) { return this.finish(id, userId, 'PLATFORM_SESSION'); }
+  session(_id: string, _userId?: string): never {
+    throw new ForbiddenException(
+      'Platform session SSO is disabled for client application logins. Please sign in explicitly with email/password or an enabled provider.',
+    );
+  }
 
   async oauthComplete(id: string, code: string, verifier: string, proof: AccountLinkProof = {}) {
     await this.flow(id);

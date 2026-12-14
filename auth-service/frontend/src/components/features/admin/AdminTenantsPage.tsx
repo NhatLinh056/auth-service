@@ -8,6 +8,7 @@ import { TransferOwnerModal } from '../../modals/TransferOwnerModal';
 import { DeleteTenantModal } from '../../modals/DeleteTenantModal';
 import { TenantAuditModal } from '../../modals/TenantAuditModal';
 import { EditTenantModal } from '../../modals/EditTenantModal';
+import { formatUserIdentifier } from '../../../utils/format-user';
 import {
   tenantsService,
   type TenantSummary,
@@ -118,7 +119,7 @@ export const AdminTenantsPage: React.FC = () => {
   const columns: Column<TenantSummary>[] = [
     {
       key: 'name',
-      header: vi ? 'Tên Doanh Nghiệp' : 'Tenant Name',
+      header: vi ? 'Tên doanh nghiệp' : 'Organization name',
       render: (t) => (
         <div>
           <strong style={{ color: 'var(--text-main)', fontSize: 13 }}>{t.name}</strong>
@@ -139,14 +140,14 @@ export const AdminTenantsPage: React.FC = () => {
     },
     {
       key: 'owner',
-      header: vi ? 'Chủ Sở Hữu (Owner)' : 'Owner',
+      header: vi ? 'Chủ sở hữu' : 'Owner',
       render: (t) => (
         <div className="card-header-left" style={{ gap: 8 }}>
           <div className="avatar-circle avatar-circle--sm avatar-circle--admin">
-            {getMonogram(t.owner?.name, t.owner?.email)}
+            {getMonogram(t.owner?.name, t.owner?.email ?? undefined)}
           </div>
           <div>
-            <div style={{ fontSize: 13, color: 'var(--text-main)' }}>{t.owner?.email || t.ownerUserId}</div>
+            <div style={{ fontSize: 13, color: 'var(--text-main)' }}>{formatUserIdentifier(t.owner, lang)}</div>
             {t.owner?.name && (
               <div className="form-hint" style={{ marginTop: 0 }}>{t.owner.name}</div>
             )}
@@ -156,7 +157,7 @@ export const AdminTenantsPage: React.FC = () => {
     },
     {
       key: 'members',
-      header: vi ? 'Số Thành Viên' : 'Members',
+      header: vi ? 'Thành viên' : 'Members',
       render: (t) => (
         <span className="badge badge-secondary">
           {t._count?.users || 1} {vi ? 'thành viên' : 'members'}
@@ -165,7 +166,7 @@ export const AdminTenantsPage: React.FC = () => {
     },
     {
       key: 'createdAt',
-      header: vi ? 'Ngày Tạo' : 'Created Date',
+      header: vi ? 'Ngày tạo' : 'Created',
       render: (t) => (
         <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
           {formatDate(t.createdAt)}
@@ -174,7 +175,7 @@ export const AdminTenantsPage: React.FC = () => {
     },
     {
       key: 'actions',
-      header: vi ? 'Thao Tác Admin' : 'Admin Actions',
+      header: vi ? 'Thao tác' : 'Actions',
       align: 'right',
       render: (t) => (
         <div className="app-actions-group">
@@ -192,7 +193,7 @@ export const AdminTenantsPage: React.FC = () => {
             onClick={() => setAuditTarget({ id: t.id, name: t.name })}
             title={vi ? 'Xem lịch sử nhật ký can thiệp' : 'View audit log'}
           >
-            {vi ? 'Audit Log' : 'Audit'}
+            {vi ? 'Lịch sử' : 'History'}
           </button>
           <button
             type="button"
@@ -208,7 +209,7 @@ export const AdminTenantsPage: React.FC = () => {
             onClick={() => setDeleteTarget(t)}
             title={vi ? 'Cho phép xóa khi còn thành viên; tất cả User.tenantId về null; bắt buộc nhập lý do' : 'Delete tenant with reason (detaches members)'}
           >
-            {vi ? 'Xóa Tenant' : 'Delete'}
+            {vi ? 'Xóa doanh nghiệp' : 'Delete organization'}
           </button>
         </div>
       ),
@@ -221,12 +222,12 @@ export const AdminTenantsPage: React.FC = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            {vi ? 'Quản Trị Doanh Nghiệp Toàn Cục' : 'Global Tenant Administration'}
+            {vi ? 'Tất cả doanh nghiệp' : 'All organizations'}
           </h1>
           <p className="page-subtitle">
             {vi
-              ? 'Dành riêng cho Super Admin. Quản trị toàn bộ danh sách Tenant, tra cứu audit log và can thiệp quyền.'
-              : 'Dedicated Super Admin console. Manage all system tenants, inspect audit logs, and oversee ownership.'}
+              ? 'Xem doanh nghiệp, chủ sở hữu và lịch sử thay đổi trong hệ thống.'
+              : 'View organizations, owners, and change history across the system.'}
           </p>
         </div>
 
@@ -238,7 +239,7 @@ export const AdminTenantsPage: React.FC = () => {
             id="btn-view-global-audit-logs"
           >
             <IconFileText size={14} />
-            <span>{vi ? 'Nhật Ký Toàn Cầu' : 'Global Audit Logs'}</span>
+            <span>{vi ? 'Lịch sử thay đổi' : 'Change history'}</span>
           </button>
           <button
             type="button"
@@ -247,7 +248,7 @@ export const AdminTenantsPage: React.FC = () => {
             disabled={loading}
           >
             <IconRefresh size={14} style={{ animation: loading ? 'spin 1s linear infinite' : undefined }} />
-            <span>{loading ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Làm Mới' : 'Refresh')}</span>
+            <span>{loading ? (vi ? 'Đang tải…' : 'Loading…') : (vi ? 'Làm mới' : 'Refresh')}</span>
           </button>
         </div>
       </div>
@@ -260,7 +261,8 @@ export const AdminTenantsPage: React.FC = () => {
             <input
               type="text"
               className="search-input"
-              placeholder={vi ? 'Tìm theo tên tenant, chủ sở hữu, ID...' : 'Search by tenant name, owner, ID...'}
+              aria-label={vi ? 'Tìm doanh nghiệp' : 'Search organizations'}
+              placeholder={vi ? 'Tìm theo tên doanh nghiệp, chủ sở hữu, ID…' : 'Search organization, owner, ID…'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               id="input-admin-search-tenants"
@@ -270,8 +272,8 @@ export const AdminTenantsPage: React.FC = () => {
 
         <span className="results-count-badge">
           {vi
-            ? `Hệ thống: ${filteredTenants.length} Doanh Nghiệp`
-            : `Total: ${filteredTenants.length} Tenants`}
+            ? `Hiển thị ${filteredTenants.length} doanh nghiệp`
+            : `Showing ${filteredTenants.length} organizations`}
         </span>
       </div>
 
@@ -311,7 +313,7 @@ export const AdminTenantsPage: React.FC = () => {
                 className="btn btn-secondary btn-sm"
                 onClick={() => setSearch('')}
               >
-                {vi ? 'Xóa Bộ Lọc' : 'Clear Filter'}
+                {vi ? 'Xóa bộ lọc' : 'Clear filter'}
               </button>
             ) : undefined
           }

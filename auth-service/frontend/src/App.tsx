@@ -23,6 +23,11 @@ import { usersService } from './services/users.service';
 
 import type { Application } from './types/application.types';
 import type { User } from './types/auth.types';
+import {
+  hasPlatformOAuthCallbackParams,
+  nextPlatformCallbackLatch,
+  shouldRenderAuthScreenAtRoot,
+} from './utils/platform-oauth-callback';
 
 // Backward compatibility: detect legacy #account hash and redirect to /console/account
 const HashRedirect: React.FC = () => {
@@ -71,6 +76,26 @@ const AppContent: React.FC = () => {
   const [isCreateAppOpen, setIsCreateAppOpen] = useState(false);
   const [assignRoleUser, setAssignRoleUser] = useState<User | null>(null);
   const appsReqIdRef = useRef(0);
+  const [platformCallbackActive, setPlatformCallbackActive] = useState<boolean>(() =>
+    hasPlatformOAuthCallbackParams(window.location.search),
+  );
+
+  useEffect(() => {
+    if (initializing) return;
+    setPlatformCallbackActive((prev) =>
+      nextPlatformCallbackLatch(prev, location.pathname, location.search),
+    );
+  }, [initializing, location.pathname, location.search]);
+
+  const handlePlatformCallbackFinished = useCallback(
+    (redirectToDashboard = true) => {
+      setPlatformCallbackActive(false);
+      if (redirectToDashboard) {
+        navigate('/console/dashboard', { replace: true });
+      }
+    },
+    [navigate],
+  );
 
   // Smooth fade-out transition when boot initialization completes
   const [bootVisible, setBootVisible] = useState(initializing);
@@ -193,14 +218,18 @@ const AppContent: React.FC = () => {
     <>
       <HashRedirect />
       <Routes>
-        {/* Root Route: AuthScreen if unauthenticated, redirect to /console/dashboard if authenticated */}
+        {/* Root Route: AuthScreen if unauthenticated or active OAuth callback, redirect to /console/dashboard otherwise */}
         <Route
           path="/"
           element={
-            isAuthenticated ? (
-              <Navigate to="/console/dashboard" replace />
+            shouldRenderAuthScreenAtRoot({
+              isAuthenticated,
+              search: location.search,
+              platformCallbackActive,
+            }) ? (
+              <AuthScreen onCallbackFinished={handlePlatformCallbackFinished} />
             ) : (
-              <AuthScreen />
+              <Navigate to="/console/dashboard" replace />
             )
           }
         />

@@ -24,6 +24,11 @@ enum OAuthProviderType {
   FACEBOOK
 }
 
+enum OAuthCredentialMode {
+  APP_CONFIGURED
+  SHARED
+}
+
 enum TenantJoinRequestStatus {
   PENDING
   APPROVED
@@ -118,6 +123,7 @@ model OAuthProvider {
   applicationId String
   application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   provider      OAuthProviderType
+  credentialMode OAuthCredentialMode @default(APP_CONFIGURED)
   name          String
   isEnabled     Boolean           @default(false)
   clientId      String?
@@ -161,6 +167,7 @@ model AppUser {
   avatarUrl     String?
   role          Role               @default(USER)
   lastLoginMethod String?
+  lastLoginAt   DateTime?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 

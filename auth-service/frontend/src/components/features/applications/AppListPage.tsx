@@ -8,6 +8,7 @@ import { Pagination } from '../../common/Pagination';
 import { SkeletonTable } from '../../common/SkeletonTable';
 import { EmptyState } from '../../common/EmptyState';
 import { IconAlertTriangle, IconCopy, IconPlus, IconRefresh, IconSearch, IconX } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 
 export interface AppListPageProps {
   applications: Application[];
@@ -46,13 +47,8 @@ export const AppListPage: React.FC<AppListPageProps> = ({
     // 1. Super Admin View Mode Filter
     if (isAdmin && viewMode === 'MINE') {
       const myId = user?.id;
-      const myEmail = user?.email?.toLowerCase();
       list = list.filter((app) => {
-        return (
-          app.userId === myId ||
-          app.user?.id === myId ||
-          (myEmail && app.user?.email?.toLowerCase() === myEmail)
-        );
+        return app.userId === myId;
       });
     }
 
@@ -129,12 +125,12 @@ export const AppListPage: React.FC<AppListPageProps> = ({
       <div className="page-header">
         <div>
           <h1 className="page-title">
-            {lang === 'vi' ? 'Danh Sách Ứng Dụng' : 'Platform Applications'}
+            {lang === 'vi' ? 'Ứng dụng' : 'Apps'}
           </h1>
           <p className="page-subtitle">
             {lang === 'vi'
-              ? 'Quản lý các microservice và client application tích hợp vào hệ thống xác thực tập trung.'
-              : 'Manage client applications and microservices integrated into the centralized auth system.'}
+              ? 'Tạo ứng dụng, chọn cách đăng nhập và xem người dùng của từng ứng dụng.'
+              : 'Create apps, choose sign-in methods, and view each app’s users.'}
           </p>
         </div>
 
@@ -178,6 +174,7 @@ export const AppListPage: React.FC<AppListPageProps> = ({
                 type="text"
                 id="apps-search-input"
                 className="search-input"
+                aria-label={lang === 'vi' ? 'Tìm ứng dụng' : 'Search apps'}
                 placeholder={lang === 'vi' ? 'Tìm theo tên, AppID...' : 'Search name, AppID...'}
                 value={search}
                 onChange={(e) => {
@@ -310,8 +307,8 @@ export const AppListPage: React.FC<AppListPageProps> = ({
                       title={t('apps.empty')}
                       description={
                         lang === 'vi'
-                          ? 'Tạo ứng dụng đầu tiên để nhận AppID và thiết lập xác thực cho microservice của bạn.'
-                          : 'Create your first application to generate AppID and configure microservice auth.'
+                          ? 'Tạo ứng dụng để lấy AppID/AppToken, sau đó khai báo URL quay về và bật cách đăng nhập.'
+                          : 'Create an app for AppID/AppToken, then add its return URL and enable sign-in methods.'
                       }
                       action={
                         <button
@@ -353,11 +350,8 @@ export const AppListPage: React.FC<AppListPageProps> = ({
                   const createdDate = app.createdAt
                     ? new Date(app.createdAt).toISOString().split('T')[0]
                     : '—';
-                  const ownerEmail = app.user?.email || '—';
-                  const isMine =
-                    app.userId === user?.id ||
-                    app.user?.id === user?.id ||
-                    (user?.email && app.user?.email === user?.email);
+                  const ownerEmail = formatUserIdentifier(app.user, lang);
+                  const isMine = app.userId === user?.id;
 
                   return (
                     <tr
@@ -373,7 +367,7 @@ export const AppListPage: React.FC<AppListPageProps> = ({
                             {app.name}
                           </strong>
                           <span className="form-hint" style={{ marginTop: 2 }}>
-                            {lang === 'vi' ? 'Cổng xác thực microservice' : 'Microservice auth client'}
+                            {lang === 'vi' ? 'Ứng dụng kết nối Auth Service' : 'App connected to Auth Service'}
                           </span>
                         </div>
                       </td>

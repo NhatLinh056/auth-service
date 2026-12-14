@@ -4,6 +4,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { useAuth } from '../../../contexts/AuthContext';
 import { ConfirmDialog } from '../../common/ConfirmDialog';
 import { IconCopy } from '../../common/Icons';
+import { formatUserIdentifier } from '../../../utils/format-user';
 import {
   tenantsService,
   type TenantSummary,
@@ -101,7 +102,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
         <div>
           <div className="inline-code-row" style={{ gap: 10 }}>
             <h1 className="page-title">{tenant.name}</h1>
-            <span className="badge badge-secondary">{vi ? 'THÀNH VIÊN' : 'MEMBER'}</span>
+            <span className="badge badge-secondary">{vi ? 'Thành viên' : 'Member'}</span>
           </div>
 
           {tenant.description && (
@@ -126,7 +127,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
             </span>
             <span>
               {vi ? 'Chủ sở hữu:' : 'Owner:'}{' '}
-              <strong style={{ color: 'var(--text-main)' }}>{tenant.owner?.email || tenant.ownerUserId}</strong>
+              <strong style={{ color: 'var(--text-main)' }}>{formatUserIdentifier(tenant.owner, lang)}</strong>
             </span>
           </div>
         </div>
@@ -137,7 +138,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
           onClick={() => setLeaveConfirmOpen(true)}
           id="btn-leave-tenant"
         >
-          {vi ? 'Rời Khỏi Doanh Nghiệp' : 'Leave Tenant'}
+          {vi ? 'Rời doanh nghiệp' : 'Leave organization'}
         </button>
       </div>
 
@@ -145,7 +146,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
       <div className="card-panel">
         <div className="panel-header">
           <div className="panel-title">
-            {vi ? `Danh Sách Thành Viên (${members.length})` : `Organization Members (${members.length})`}
+            {vi ? `Thành viên (${members.length})` : `Members (${members.length})`}
           </div>
           <span className="form-hint" style={{ marginTop: 0 }}>
             {vi ? 'Chế độ chỉ xem' : 'Read-only directory'}
@@ -156,11 +157,11 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
           <table className="mock-table">
             <thead>
               <tr>
-                <th>{vi ? 'Thành Viên' : 'Member'}</th>
+                <th>{vi ? 'Thành viên' : 'Member'}</th>
                 <th>Email</th>
                 <th>User ID (UUID)</th>
-                <th>{vi ? 'Vai Trò Tenant' : 'Tenant Role'}</th>
-                <th style={{ textAlign: 'right' }}>{vi ? 'Ngày Tham Gia' : 'Joined Date'}</th>
+                <th>{vi ? 'Vai trò' : 'Role'}</th>
+                <th style={{ textAlign: 'right' }}>{vi ? 'Ngày tham gia' : 'Joined'}</th>
               </tr>
             </thead>
             <tbody>
@@ -186,10 +187,10 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
                       <td>
                         <div className="inline-code-row" style={{ gap: 10 }}>
                           <div className={`avatar-circle avatar-circle--sm ${isOwner ? 'avatar-circle--admin' : ''}`}>
-                            {getMonogram(m.name, m.email)}
+                            {getMonogram(m.name, m.email ?? undefined)}
                           </div>
                           <strong style={{ color: 'var(--text-main)', fontSize: 13 }}>
-                            {m.name || m.email.split('@')[0]}
+                            {m.name || m.email?.split('@')[0] || formatUserIdentifier(m, lang)}
                             {isSelf && (
                               <span style={{ color: 'var(--primary)', marginLeft: 6, fontSize: 11 }}>
                                 ({vi ? 'Bạn' : 'You'})
@@ -199,7 +200,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
                         </div>
                       </td>
 
-                      <td style={{ color: 'var(--text-muted)' }}>{m.email}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{formatUserIdentifier(m, lang)}</td>
 
                       <td>
                         <div className="inline-code-row">
@@ -218,7 +219,7 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
 
                       <td>
                         {isOwner ? (
-                          <span className="badge badge-warning">{vi ? 'Tenant Owner' : 'Owner'}</span>
+                          <span className="badge badge-warning">{vi ? 'Chủ sở hữu' : 'Owner'}</span>
                         ) : (
                           <span className="badge badge-secondary">{vi ? 'Thành Viên' : 'Member'}</span>
                         )}
@@ -239,13 +240,13 @@ export const TenantMemberView: React.FC<TenantMemberViewProps> = ({
       {/* Confirm Leave Dialog */}
       <ConfirmDialog
         isOpen={leaveConfirmOpen}
-        title={vi ? 'Xác Nhận Rời Khỏi Doanh Nghiệp' : 'Confirm Leave Tenant'}
+        title={vi ? 'Rời doanh nghiệp?' : 'Leave organization?'}
         message={
           vi
             ? `Bạn có chắc chắn muốn rời khỏi doanh nghiệp "${tenant.name}" không? Sau khi rời, bạn sẽ mất quyền truy cập tài nguyên của doanh nghiệp này.`
             : `Are you sure you want to leave "${tenant.name}"? You will lose access to all resources associated with this tenant.`
         }
-        confirmText={leaving ? (vi ? 'Đang xử lý...' : 'Leaving...') : (vi ? 'Xác Nhận Rời' : 'Confirm Leave')}
+        confirmText={leaving ? (vi ? 'Đang rời…' : 'Leaving…') : (vi ? 'Rời doanh nghiệp' : 'Leave organization')}
         cancelText={vi ? 'Quay Lại' : 'Back'}
         variant="danger"
         isLoading={leaving}

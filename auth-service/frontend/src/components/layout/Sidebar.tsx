@@ -191,7 +191,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ) : (
               <>
                 <span className="role-dot" aria-hidden="true" />
-                <span className="role-text">{isAdmin ? 'SUPER ADMIN' : 'USER'}</span>
+                <span className="role-text">{isAdmin ? (t('table.role_admin')) : (t('table.role_user'))}</span>
               </>
             )}
           </div>

@@ -76,7 +76,7 @@ export const DeleteTenantModal: React.FC<DeleteTenantModalProps> = ({
     >
       <div className="modal-content" style={{ maxWidth: 540 }} onClick={(e) => e.stopPropagation()}>
         <h3 id="delete-tenant-modal-title" className="modal-title" style={{ color: 'var(--danger)' }}>
-          {vi ? 'Xác Nhận Giải Tán & Xóa Doanh Nghiệp' : 'Confirm Delete Tenant'}
+          {vi ? 'Xóa doanh nghiệp?' : 'Delete organization?'}
         </h3>
 
         <p className="modal-desc">
@@ -89,28 +89,28 @@ export const DeleteTenantModal: React.FC<DeleteTenantModalProps> = ({
         <div className="info-banner info-banner--danger" style={{ flexDirection: 'column', gap: 6 }}>
           <strong className="inline-code-row">
             <IconAlertTriangle size={15} />
-            <span>{vi ? 'Bảo toàn dữ liệu theo Hiến pháp v2.0 (R-04):' : 'Data Integrity Policy (R-04):'}</span>
+            <span>{vi ? 'Sau khi xóa:' : 'After deletion:'}</span>
           </strong>
           <ul style={{ margin: '2px 0 0', paddingLeft: 20 }}>
             <li>
               {vi
-                ? 'Toàn bộ thành viên sẽ được tách khỏi doanh nghiệp (User.tenantId = null).'
-                : 'All members will be detached from this tenant (User.tenantId = null).'}
+                ? 'Mọi thành viên sẽ rời khỏi doanh nghiệp.'
+                : 'All members will be removed from the organization.'}
             </li>
             <li>
               {vi
-                ? 'Tài khoản User, Application và AppUser KHÔNG bị xóa.'
-                : 'User accounts, Applications, and AppUsers are NOT deleted.'}
+                ? 'Tài khoản người dùng và các ứng dụng của họ vẫn được giữ.'
+                : 'User accounts and their apps remain available.'}
             </li>
             <li>
               {vi
-                ? 'Các yêu cầu gia nhập PENDING sẽ bị hủy bỏ tự động.'
+                ? 'Các yêu cầu gia nhập đang chờ sẽ tự động bị hủy.'
                 : 'Pending join requests will be automatically cancelled.'}
             </li>
             <li>
               {vi
-                ? 'Nhật ký can thiệp (Audit Log) được lưu trữ vĩnh viễn.'
-                : 'Audit log records are permanently preserved.'}
+                ? 'Lịch sử thay đổi vẫn được lưu.'
+                : 'Change history remains available.'}
             </li>
           </ul>
         </div>
@@ -120,7 +120,7 @@ export const DeleteTenantModal: React.FC<DeleteTenantModalProps> = ({
           {isSuperAdmin && (
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label" htmlFor="delete-reason">
-                {vi ? 'Lý Do Xóa Doanh Nghiệp' : 'Reason for Deletion'}{' '}
+              {vi ? 'Lý do xóa' : 'Reason for deletion'}{' '}
                 <span style={{ color: 'var(--danger)' }}>*</span>
               </label>
               <textarea
@@ -175,7 +175,7 @@ export const DeleteTenantModal: React.FC<DeleteTenantModalProps> = ({
               }
               id="btn-confirm-delete-tenant"
             >
-              {loading ? (vi ? 'Đang xóa...' : 'Deleting...') : (vi ? 'Xác Nhận Xóa' : 'Delete Tenant')}
+              {loading ? (vi ? 'Đang xóa…' : 'Deleting…') : (vi ? 'Xóa doanh nghiệp' : 'Delete organization')}
             </button>
           </div>
         </form>

@@ -5,7 +5,7 @@ import { providersService } from '../../../services/providers.service';
 import { IconAlertTriangle, IconCheck, IconRefresh, IconSettings, IconX } from '../../common/Icons';
 import { useModalA11y } from '../../../hooks/useModalA11y';
 import type { Application } from '../../../types/application.types';
-import type { SanitizedOAuthProvider, UpdateOAuthProviderPayload } from '../../../types/provider.types';
+import type { CredentialMode, SanitizedOAuthProvider, UpdateOAuthProviderPayload } from '../../../types/provider.types';
 
 export interface AppOAuthSubTabProps {
   app: Application;
@@ -18,6 +18,7 @@ interface SwitchProps {
   loading?: boolean;
   onChange: () => void;
   ariaLabel: string;
+  title?: string;
   id?: string;
 }
 
@@ -27,6 +28,7 @@ const Switch: React.FC<SwitchProps> = ({
   loading = false,
   onChange,
   ariaLabel,
+  title,
   id,
 }) => {
   return (
@@ -36,6 +38,7 @@ const Switch: React.FC<SwitchProps> = ({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      title={title}
       disabled={disabled || loading}
       onClick={onChange}
       className={`toggle-switch ${checked ? 'toggle-switch--checked' : ''}`}
@@ -45,6 +48,12 @@ const Switch: React.FC<SwitchProps> = ({
       </span>
     </button>
   );
+};
+
+const isSelectedReady = (provider?: SanitizedOAuthProvider): boolean => {
+  if (!provider) return false;
+  if (typeof provider.isConfigured === 'boolean') return provider.isConfigured;
+  return Boolean(provider.clientId?.trim() && provider.hasSecret);
 };
 
 export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
@@ -59,6 +68,7 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
   // Configure modal states
   const [configuringProvider, setConfiguringProvider] = useState<SanitizedOAuthProvider | null>(null);
   const [modalClientId, setModalClientId] = useState('');
+  const [modalMode, setModalMode] = useState<CredentialMode>('SHARED');
   const [modalClientSecret, setModalClientSecret] = useState('');
   const [modalShowSecret, setModalShowSecret] = useState(false);
   const [modalIsEnabled, setModalIsEnabled] = useState(false);
@@ -96,6 +106,16 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
     const current = providers.find((p) => p.provider.toUpperCase() === providerKey.toUpperCase());
     const displayName = current?.name || providerKey;
 
+    if (!current?.isEnabled && !isSelectedReady(current)) {
+      showToast(
+        lang === 'vi'
+          ? `${displayName} chưa sẵn sàng. Hãy mở Cấu hình để chọn cách kết nối.`
+          : `${displayName} is not ready. Open Configure to choose a connection method.`,
+        'error',
+      );
+      return;
+    }
+
     setTogglingProvider(providerKey);
     try {
       const updated = await providersService.toggle(app.id, providerKey);
@@ -121,8 +141,9 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
   // Open Configure Modal and populate form values
   const handleOpenConfigure = (p: SanitizedOAuthProvider) => {
     setConfiguringProvider(p);
+    setModalMode(p.credentialMode || 'APP_CONFIGURED');
     setModalClientId(p.clientId || '');
-    setModalClientSecret(p.clientSecret || '');
+    setModalClientSecret('');
     setModalShowSecret(false);
     setModalIsEnabled(Boolean(p.isEnabled));
   };
@@ -132,7 +153,12 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
     e.preventDefault();
     if (!configuringProvider) return;
 
-    if (modalIsEnabled && !modalClientId.trim()) {
+    if (modalIsEnabled && modalMode === 'SHARED' && !configuringProvider.sharedAvailable) {
+      showToast(lang === 'vi' ? 'Auth Service chưa cấu hình provider này.' : 'Auth Service has not configured this provider.', 'error');
+      return;
+    }
+
+    if (modalIsEnabled && modalMode === 'APP_CONFIGURED' && !modalClientId.trim()) {
       showToast(
         lang === 'vi' ? 'Vui lòng nhập Client ID trước khi kích hoạt' : 'Please provide Client ID before enabling',
         'error'
@@ -140,7 +166,7 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
       return;
     }
 
-    if (modalIsEnabled && !modalClientSecret.trim()) {
+    if (modalIsEnabled && modalMode === 'APP_CONFIGURED' && !modalClientSecret.trim() && !configuringProvider.hasSecret) {
       showToast(
         lang === 'vi' ? 'Vui lòng nhập Client Secret trước khi kích hoạt' : 'Please provide Client Secret before enabling',
         'error'
@@ -151,12 +177,12 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
     setIsSavingConfig(true);
     try {
       const payload: UpdateOAuthProviderPayload = {
-        clientId: modalClientId.trim(),
+        credentialMode: modalMode,
         isEnabled: modalIsEnabled,
       };
-
-      if (modalClientSecret.trim()) {
-        payload.clientSecret = modalClientSecret.trim();
+      if (modalMode === 'APP_CONFIGURED') {
+        payload.clientId = modalClientId.trim();
+        if (modalClientSecret.trim()) payload.clientSecret = modalClientSecret.trim();
       }
 
       const updated = await providersService.update(
@@ -202,16 +228,32 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
 
   const isGoogleEnabled = googleProvider ? googleProvider.isEnabled : false;
   const isFacebookEnabled = facebookProvider ? facebookProvider.isEnabled : false;
+  const googleConfigured = isSelectedReady(googleProvider);
+  const facebookConfigured = isSelectedReady(facebookProvider);
+  const modalHasPerAppPair = modalMode === 'SHARED'
+    ? Boolean(configuringProvider?.sharedAvailable)
+    : Boolean(modalClientId.trim() && (modalClientSecret.trim() || configuringProvider?.hasSecret));
+
+  const googleToggleHint = !googleConfigured
+    ? (lang === 'vi'
+        ? 'Hãy mở Cấu hình để chọn cách kết nối.'
+        : 'Open Configure to choose a connection method.')
+    : undefined;
+  const facebookToggleHint = !facebookConfigured
+    ? (lang === 'vi'
+        ? 'Hãy mở Cấu hình để chọn cách kết nối.'
+        : 'Open Configure to choose a connection method.')
+    : undefined;
 
   const isGoogleToggling = togglingProvider === 'GOOGLE';
   const isFacebookToggling = togglingProvider === 'FACEBOOK';
 
-  const authOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+  const authOrigin = window.location.origin;
   const modalCallbackUrl = configuringProvider?.callbackUrl ||
     `${authOrigin}/auth/oauth/${configuringProvider?.provider.toLowerCase()}/callback`;
 
   const portalHref = configuringProvider?.provider === 'GOOGLE'
-    ? 'https://console.cloud.google.com/apis/credentials'
+    ? 'https://console.cloud.google.com/auth/clients'
     : 'https://developers.facebook.com/apps/';
 
   return (
@@ -222,12 +264,12 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              {lang === 'vi' ? 'Phương Thức Đăng Nhập OAuth 2.0' : 'OAuth 2.0 Sign-in Providers'}
+              {lang === 'vi' ? 'Đăng nhập bằng Google hoặc Facebook' : 'Google and Facebook sign-in'}
             </h2>
             <p className="card-subtitle">
               {lang === 'vi'
-                ? 'Bật hoặc tắt từng phương thức đăng nhập và cấu hình Client ID / Client Secret riêng cho ứng dụng này.'
-                : 'Enable, disable, and configure independent Client ID / Secret credentials for this application.'}
+                ? 'Dùng cấu hình chung để bật đăng nhập nhanh. Nếu cần quản lý Google/Meta riêng, hãy chọn cấu hình riêng cho ứng dụng.'
+                : 'Use shared settings for quick setup. Choose app-specific settings if you need your own Google/Meta account.'}
             </p>
           </div>
         </div>
@@ -287,19 +329,31 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                 <div style={{ minWidth: 0 }}>
                   <div className="inline-code-row" style={{ flexWrap: 'wrap', marginBottom: 2 }}>
                     <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-main)' }}>Google</span>
-                    <span className="badge badge-neutral">OAuth 2.0 PKCE</span>
-                    {googleProvider?.hasSecret && (
+                    {googleProvider && <span className="badge badge-neutral">{googleProvider.credentialMode === 'SHARED' ? (lang === 'vi' ? 'Dùng chung' : 'Shared') : (lang === 'vi' ? 'Cấu hình riêng' : 'App-specific')}</span>}
+                    {googleProvider?.credentialMode === 'APP_CONFIGURED' && googleProvider.hasSecret && (
                       <span className="badge badge-success">
                         <IconCheck size={11} />
                         <span>Secret</span>
                       </span>
                     )}
+                    {!googleConfigured && (
+                      <span className="badge badge-neutral" id="badge-unconfigured-google">
+                        {lang === 'vi' ? 'Chưa sẵn sàng' : 'Not ready'}
+                      </span>
+                    )}
                   </div>
                   <p className="card-subtitle">
                     {lang === 'vi'
-                      ? 'Đăng nhập bảo mật qua Google với luồng xác thực PKCE chuẩn.'
-                      : 'Secure sign-in via Google account with standard PKCE authentication flow.'}
+                      ? 'Cho người dùng đăng nhập bằng tài khoản Google.'
+                      : 'Let users sign in with a Google account.'}
                   </p>
+                  {!googleConfigured && (
+                    <p className="form-hint" id="hint-unconfigured-google" style={{ marginTop: 4 }}>
+                      {lang === 'vi'
+                        ? 'Bấm Cấu hình để xem cách bật Google.'
+                        : 'Open Configure to see how to enable Google.'}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -320,8 +374,9 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                   <Switch
                     id="toggle-oauth-google"
                     checked={isGoogleEnabled}
-                    disabled={togglingProvider !== null}
+                    disabled={togglingProvider !== null || (!isGoogleEnabled && !googleConfigured)}
                     loading={isGoogleToggling}
+                    title={googleToggleHint}
                     onChange={() => handleToggle('GOOGLE')}
                     ariaLabel={lang === 'vi' ? 'Bật hoặc tắt Google OAuth' : 'Toggle Google OAuth'}
                   />
@@ -350,19 +405,31 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                 <div style={{ minWidth: 0 }}>
                   <div className="inline-code-row" style={{ flexWrap: 'wrap', marginBottom: 2 }}>
                     <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-main)' }}>Facebook</span>
-                    <span className="badge badge-neutral">Graph API</span>
-                    {facebookProvider?.hasSecret && (
+                    {facebookProvider && <span className="badge badge-neutral">{facebookProvider.credentialMode === 'SHARED' ? (lang === 'vi' ? 'Dùng chung' : 'Shared') : (lang === 'vi' ? 'Cấu hình riêng' : 'App-specific')}</span>}
+                    {facebookProvider?.credentialMode === 'APP_CONFIGURED' && facebookProvider.hasSecret && (
                       <span className="badge badge-success">
                         <IconCheck size={11} />
                         <span>Secret</span>
                       </span>
                     )}
+                    {!facebookConfigured && (
+                      <span className="badge badge-neutral" id="badge-unconfigured-facebook">
+                        {lang === 'vi' ? 'Chưa sẵn sàng' : 'Not ready'}
+                      </span>
+                    )}
                   </div>
                   <p className="card-subtitle">
                     {lang === 'vi'
-                      ? 'Đăng nhập qua Meta Facebook với quyền xác thực email tin cậy.'
-                      : 'Sign in via Facebook Meta account with verified email permission.'}
+                      ? 'Cho người dùng đăng nhập bằng tài khoản Facebook.'
+                      : 'Let users sign in with a Facebook account.'}
                   </p>
+                  {!facebookConfigured && (
+                    <p className="form-hint" id="hint-unconfigured-facebook" style={{ marginTop: 4 }}>
+                      {lang === 'vi'
+                        ? 'Bấm Cấu hình để xem cách bật Facebook.'
+                        : 'Open Configure to see how to enable Facebook.'}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -383,8 +450,9 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                   <Switch
                     id="toggle-oauth-facebook"
                     checked={isFacebookEnabled}
-                    disabled={togglingProvider !== null}
+                    disabled={togglingProvider !== null || (!isFacebookEnabled && !facebookConfigured)}
                     loading={isFacebookToggling}
+                    title={facebookToggleHint}
                     onChange={() => handleToggle('FACEBOOK')}
                     ariaLabel={lang === 'vi' ? 'Bật hoặc tắt Facebook Login' : 'Toggle Facebook Login'}
                   />
@@ -451,7 +519,7 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                       : `Configure ${configuringProvider.name || configuringProvider.provider}`}
                   </h3>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {lang === 'vi' ? 'Thông tin định danh OAuth riêng của ứng dụng' : 'Application-specific OAuth credentials'}
+                    {lang === 'vi' ? 'Chọn cách kết nối cho ứng dụng này' : 'Choose how this app connects'}
                   </div>
                 </div>
               </div>
@@ -469,6 +537,45 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
             </div>
 
             <form onSubmit={handleSaveModal} className="card-stack" style={{ gap: 16 }}>
+              <fieldset className="provider-mode-group" disabled={isSavingConfig}>
+                <legend className="form-label">{lang === 'vi' ? `Chọn cấu hình ${configuringProvider.name || configuringProvider.provider}` : `Choose ${configuringProvider.name || configuringProvider.provider} settings`}</legend>
+                <label className={`provider-mode-option ${modalMode === 'SHARED' ? 'provider-mode-option--selected' : ''}`}>
+                  <input
+                    type="radio"
+                    name="modal-provider-mode"
+                    value="SHARED"
+                    checked={modalMode === 'SHARED'}
+                    onChange={() => {
+                      setModalMode('SHARED');
+                      if (!configuringProvider.sharedAvailable) setModalIsEnabled(false);
+                    }}
+                  />
+                  <span>
+                    <strong>{lang === 'vi' ? 'Dùng cấu hình chung của Auth Service (khuyên dùng)' : 'Use shared Auth Service settings (recommended)'}</strong>
+                    <small>{lang === 'vi' ? 'Không cần tạo hoặc nhập Google/Meta Client ID và Secret. Trang Google/Meta hiển thị tên Auth Service.' : 'No Google/Meta Client ID or Secret needed. Google/Meta shows the Auth Service name.'}</small>
+                  </span>
+                </label>
+                <label className={`provider-mode-option ${modalMode === 'APP_CONFIGURED' ? 'provider-mode-option--selected' : ''}`}>
+                  <input
+                    type="radio"
+                    name="modal-provider-mode"
+                    value="APP_CONFIGURED"
+                    checked={modalMode === 'APP_CONFIGURED'}
+                    onChange={() => {
+                      setModalMode('APP_CONFIGURED');
+                      if (!(modalClientId.trim() && (modalClientSecret.trim() || configuringProvider.hasSecret))) setModalIsEnabled(false);
+                    }}
+                  />
+                  <span>
+                    <strong>{lang === 'vi' ? 'Dùng cấu hình Google/Meta riêng' : 'Use your own Google/Meta settings'}</strong>
+                    <small>{lang === 'vi' ? 'Nhập Client ID và Secret của bạn để quản lý hoặc hiển thị thương hiệu riêng.' : 'Enter your Client ID and Secret for separate management or branding.'}</small>
+                  </span>
+                </label>
+                {modalMode === 'SHARED' && !configuringProvider.sharedAvailable && (
+                  <p className="form-hint" role="status">{lang === 'vi' ? 'Auth Service chưa sẵn sàng cho phương thức này. Bạn chưa thể bật đăng nhập.' : 'Auth Service is not ready for this method. Sign-in cannot be enabled yet.'}</p>
+                )}
+              </fieldset>
+              {modalMode === 'APP_CONFIGURED' && (<>
               {/* Developer Console Link banner */}
               <div className="info-banner info-banner--primary" style={{ marginBottom: 0, justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>
@@ -512,12 +619,12 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <label className="form-label" htmlFor="modal-provider-client-secret" style={{ marginBottom: 0 }}>
-                    Client Secret <span style={{ color: 'var(--danger)' }}>*</span>
+                    Client Secret {!configuringProvider.hasSecret && <span style={{ color: 'var(--danger)' }}>*</span>}
                   </label>
-                  {modalClientSecret && (
+                  {(modalClientSecret || configuringProvider.hasSecret) && (
                     <span className="badge badge-success">
                       <IconCheck size={11} />
-                      <span>{lang === 'vi' ? 'Đã thiết lập secret' : 'Secret configured'}</span>
+                      <span>{lang === 'vi' ? 'Đã có Secret' : 'Secret saved'}</span>
                     </span>
                   )}
                 </div>
@@ -566,16 +673,18 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                   </div>
                 </div>
                 <div className="form-hint">
-                  {lang === 'vi'
-                    ? 'Dùng để xác thực an toàn giữa Auth Service và nhà cung cấp OAuth.'
-                    : 'Used to securely authenticate between Auth Service and the OAuth provider.'}
+                  {configuringProvider.hasSecret
+                    ? (lang === 'vi' ? 'Để trống nếu muốn giữ Secret đã lưu.' : 'Leave blank to keep the saved Secret.')
+                    : (lang === 'vi' ? 'Nhập Secret từ tài khoản Google/Meta của bạn.' : 'Enter the Secret from your Google/Meta account.')}
                 </div>
               </div>
 
+              </>)}
+
               {/* Callback URL */}
-              <div className="form-group" style={{ marginBottom: 0 }}>
+              {modalMode === 'APP_CONFIGURED' && <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" htmlFor="modal-provider-callback">
-                  Callback / Redirect URI
+                  {lang === 'vi' ? 'URL callback đăng ký với Google/Meta' : 'Callback URL to register with Google/Meta'}
                 </label>
                 <div className="field-copy-box">
                   <span id="modal-provider-callback" className="field-copy-value field-copy-value--accent">
@@ -591,39 +700,49 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                 </div>
                 <div className="form-hint">
                   {lang === 'vi'
-                    ? 'Thêm chính xác URL này vào mục Authorized redirect URIs trên developer console của provider.'
-                    : 'Add this exact URL to Authorized redirect URIs in the provider console.'}
+                    ? 'Thêm chính xác URL này vào phần Redirect URI của Google/Meta. Đây không phải URL quay về ứng dụng của bạn.'
+                    : 'Add this exact URL to Google/Meta redirect URIs. This is not your app return URL.'}
                 </div>
-              </div>
+              </div>}
 
               {/* Checkbox enable provider */}
-              <label
-                htmlFor="modal-provider-enabled"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '10px 14px',
-                  background: 'var(--bg-surface-elevated)',
-                  borderRadius: 6,
-                  border: '1px solid var(--border-subtle)',
-                  cursor: 'pointer',
-                  fontSize: 13,
-                  fontWeight: 500,
-                }}
-              >
-                <input
-                  type="checkbox"
-                  id="modal-provider-enabled"
-                  checked={modalIsEnabled}
-                  onChange={(e) => setModalIsEnabled(e.target.checked)}
-                  disabled={isSavingConfig}
-                  style={{ width: 16, height: 16, accentColor: 'var(--primary)' }}
-                />
-                <span>
-                  {lang === 'vi' ? 'Kích hoạt phương thức đăng nhập này cho ứng dụng' : 'Enable this sign-in method for application'}
-                </span>
-              </label>
+              <div>
+                <label
+                  htmlFor="modal-provider-enabled"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '10px 14px',
+                    background: 'var(--bg-surface-elevated)',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                    cursor: isSavingConfig || (!modalIsEnabled && !modalHasPerAppPair) ? 'not-allowed' : 'pointer',
+                    opacity: !modalIsEnabled && !modalHasPerAppPair ? 0.7 : 1,
+                    fontSize: 13,
+                    fontWeight: 500,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    id="modal-provider-enabled"
+                    checked={modalIsEnabled}
+                    onChange={(e) => setModalIsEnabled(e.target.checked)}
+                    disabled={isSavingConfig || (!modalIsEnabled && !modalHasPerAppPair)}
+                    style={{ width: 16, height: 16, accentColor: 'var(--primary)' }}
+                  />
+                  <span>
+                    {lang === 'vi' ? 'Kích hoạt phương thức đăng nhập này cho ứng dụng' : 'Enable this sign-in method for application'}
+                  </span>
+                </label>
+                {!modalHasPerAppPair && (
+                  <div className="form-hint" id="modal-provider-enable-hint" style={{ marginTop: 6 }}>
+                    {lang === 'vi'
+                      ? (modalMode === 'SHARED' ? 'Auth Service chưa sẵn sàng cho phương thức này.' : 'Nhập Client ID và Secret để bật phương thức này.')
+                      : (modalMode === 'SHARED' ? 'Auth Service is not ready for this method.' : 'Enter Client ID and Secret to enable this method.')}
+                  </div>
+                )}
+              </div>
 
               {/* Modal Actions */}
               <div className="modal-actions" style={{ marginTop: 6, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
@@ -643,7 +762,7 @@ export const AppOAuthSubTab: React.FC<AppOAuthSubTabProps> = ({ app }) => {
                   aria-busy={isSavingConfig}
                 >
                   {isSavingConfig && <span className="btn-spinner" aria-hidden="true" />}
-                  <span>{isSavingConfig ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu Cấu Hình' : 'Save Config')}</span>
+                  <span>{isSavingConfig ? (lang === 'vi' ? 'Đang lưu…' : 'Saving…') : (lang === 'vi' ? 'Lưu cấu hình' : 'Save settings')}</span>
                 </button>
               </div>
             </form>

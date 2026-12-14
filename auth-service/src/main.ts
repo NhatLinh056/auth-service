@@ -5,16 +5,15 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { join } from 'node:path';
 import { AppModule } from './app.module.js';
-import { getAuthPublicUrl } from './auth/oauth-public-url.js';
+import { getAuthPublicUrl, getCorsOrigins } from './auth/oauth-public-url.js';
 
 async function bootstrap() {
   getAuthPublicUrl();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // --- Kích hoạt CORS ---
-  const corsOrigin = process.env.CORS_ORIGIN;
   app.enableCors({
-    origin: corsOrigin ? corsOrigin.split(',').map((o) => o.trim()) : true,
+    origin: getCorsOrigins(),
     credentials: true,
   });
 
@@ -46,6 +45,9 @@ async function bootstrap() {
     SwaggerModule.setup('api', app, document);
   }
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(
+    process.env.PORT || 2410,
+    process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0'),
+  );
 }
 await bootstrap();

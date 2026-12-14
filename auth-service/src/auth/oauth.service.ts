@@ -22,6 +22,8 @@ export interface OAuthStatePayload {
   appId?: string;
   codeChallenge: string;
   clientState?: string;
+  credentialMode?: string;
+  credentialFingerprint?: string;
 }
 
 export interface OAuthCallbackResult {
@@ -58,6 +60,12 @@ export class OAuthService {
    * Trích xuất an toàn redirectUri của client từ OAuth state token
    */
   private readonly pendingStates = new Map<string, number>();
+
+  private credentialFingerprint(config: { credentialMode?: string; clientId?: string | null; clientSecret?: string | null }): string {
+    return crypto.createHmac('sha256', config.clientSecret || '')
+      .update(`${config.credentialMode || 'APP_CONFIGURED'}:${config.clientId || ''}`)
+      .digest('hex');
+  }
 
   validateRedirect(uri: string, application: { allowedRedirectUris?: string[] }): string {
     validateOAuthRedirectUri(uri);
@@ -119,6 +127,8 @@ export class OAuthService {
       redirectUri,
       codeChallenge,
       appId: targetAppId,
+      credentialMode: config.credentialMode,
+      credentialFingerprint: this.credentialFingerprint(config),
       ...(flowId ? { flowId } : {}),
       ...(clientState ? { clientState } : {}),
     };
@@ -135,29 +145,50 @@ export class OAuthService {
 
     const callbackUrl = getOAuthCallbackUrl(provider);
 
+    return this.buildProviderAuthorizationUrl({
+      provider,
+      clientId: config.clientId!,
+      callbackUrl,
+      state: signedState,
+    });
+  }
+
+  buildProviderAuthorizationUrl(params: {
+    provider: OAuthProviderType;
+    clientId: string;
+    callbackUrl: string;
+    state: string;
+    codeChallenge?: string;
+  }): string {
+    const { provider, clientId, callbackUrl, state, codeChallenge } = params;
+
     // 3. Xây dựng URL chuyển hướng OAuth 2.0 thực tế tới Google / Facebook
     if (provider === OAuthProviderType.GOOGLE) {
-      const params = new URLSearchParams({
-        client_id: config.clientId!,
+      const searchParams = new URLSearchParams({
+        client_id: clientId,
         redirect_uri: callbackUrl,
         response_type: 'code',
         scope: 'openid email profile',
-        state: signedState,
+        state,
         access_type: 'offline',
         prompt: 'select_account',
       });
-      return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+      if (codeChallenge) {
+        searchParams.set('code_challenge', codeChallenge);
+        searchParams.set('code_challenge_method', 'S256');
+      }
+      return `https://accounts.google.com/o/oauth2/v2/auth?${searchParams.toString()}`;
     }
 
     if (provider === OAuthProviderType.FACEBOOK) {
-      const params = new URLSearchParams({
-        client_id: config.clientId!,
+      const searchParams = new URLSearchParams({
+        client_id: clientId,
         redirect_uri: callbackUrl,
         response_type: 'code',
         scope: 'email,public_profile',
-        state: signedState,
+        state,
       });
-      return `https://www.facebook.com/v19.0/dialog/oauth?${params.toString()}`;
+      return `https://www.facebook.com/v19.0/dialog/oauth?${searchParams.toString()}`;
     }
 
     throw new BadRequestException(`Provider không được hỗ trợ: ${provider}`);
@@ -226,6 +257,10 @@ export class OAuthService {
         `Phương thức đăng nhập qua ${config.name} đã bị vô hiệu hóa cho ứng dụng này.`,
       );
     }
+    if (statePayload.credentialMode !== config.credentialMode ||
+        statePayload.credentialFingerprint !== this.credentialFingerprint(config)) {
+      throw new UnauthorizedException('OAuth credential configuration changed during login');
+    }
 
     const callbackUrl = getOAuthCallbackUrl(provider);
 
@@ -238,8 +273,8 @@ export class OAuthService {
       callbackUrl,
     );
 
-    // 5. Kiểm tra tính xác thực của email
-    if (!profile.isEmailVerified) {
+    // 5. Kiểm tra tính xác thực của email (chỉ Google bảo đảm email_verified)
+    if (provider === OAuthProviderType.GOOGLE && !profile.isEmailVerified) {
       throw new UnauthorizedException(
         `Email "${profile.email}" từ ${config.name} chưa được xác thực. Không thể liên kết tài khoản.`,
       );
@@ -248,7 +283,9 @@ export class OAuthService {
     // Identity creation/linking is completed only after the browser proves PKCE possession.
     return {
       provider,
-      providerScope: provider === OAuthProviderType.GOOGLE ? 'google' : config.clientId!,
+      providerScope: config.credentialMode === 'SHARED'
+        ? (provider === OAuthProviderType.GOOGLE ? 'platform:google' : `platform:facebook:${config.clientId}`)
+        : (provider === OAuthProviderType.GOOGLE ? 'google' : config.clientId!),
       profile,
       applicationId: application.id,
       ...(statePayload.flowId ? { flowId: statePayload.flowId } : {}),
@@ -268,6 +305,7 @@ export class OAuthService {
     clientId: string,
     clientSecret: string,
     callbackUrl: string,
+    codeVerifier?: string,
   ): Promise<NormalizedOAuthProfile> {
     if (provider === OAuthProviderType.GOOGLE) {
       try {
@@ -280,6 +318,7 @@ export class OAuthService {
             code,
             grant_type: 'authorization_code',
             redirect_uri: callbackUrl,
+            ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
           }).toString(),
           {
             headers: {
@@ -348,18 +387,24 @@ export class OAuthService {
         });
 
         const data = profileRes.data;
-        if (!data.email) {
+        if (!data?.id) {
           throw new UnauthorizedException(
-            'Tài khoản Facebook chưa cấp quyền email hoặc không có email liên kết.',
+            'Tài khoản Facebook không trả về mã định danh hợp lệ.',
           );
         }
 
+        const claimedEmail =
+          typeof data.email === 'string' && data.email.trim()
+            ? data.email.toLowerCase().trim()
+            : '';
+
         return {
           providerUserId: data.id,
-          email: data.email.toLowerCase().trim(),
+          email: claimedEmail,
           name: data.name || '',
           avatarUrl: data.picture?.data?.url,
-          isEmailVerified: true, // Facebook chỉ trả về email khi đã xác thực
+          // Meta Graph /me không cung cấp email_verified cho bên thứ 3
+          isEmailVerified: false,
         };
       } catch (err: any) {
         if (err instanceof UnauthorizedException) throw err;

@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { Prisma, User } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { toPublicUserEmail } from '../auth/synthetic-email.js';
 
 @Injectable()
 export class UsersService implements OnModuleInit {
@@ -81,14 +82,19 @@ export class UsersService implements OnModuleInit {
       return {
         id: appUser.id,
         userId: appUser.user.id,
-        email: appUser.user.email,
+        email: toPublicUserEmail(appUser.user.email),
+        emailVerified: Boolean(appUser.user.emailVerifiedAt),
         emailVerifiedAt: appUser.user.emailVerifiedAt,
         name: appUser.user.name,
         linkedAccounts: appUser.user.identities.filter((identity: any) =>
           identity.provider === 'GOOGLE' ? identity.providerScope === 'google' :
             appUser.application.oauthProviders.some((config: any) =>
               config.provider === identity.provider && config.clientId === identity.providerScope),
-        ).map((identity: any) => ({ provider: identity.provider.toLowerCase(), email: identity.email })),
+        ).map((identity: any) => ({
+          provider: identity.provider.toLowerCase(),
+          email: identity.email,
+          emailVerified: identity.provider === 'GOOGLE',
+        })),
         role: appUser.role,
         avatarUrl: appUser.avatarUrl,
         avatar: appUser.avatarUrl || null,

@@ -1,7 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, ValidateIf, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, ValidateIf, IsString } from 'class-validator';
+import { OAuthCredentialMode } from '../../generated/prisma/enums.js';
 
 export class UpdateOAuthProviderDto {
+  @ApiPropertyOptional({ enum: OAuthCredentialMode })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsEnum(OAuthCredentialMode)
+  credentialMode?: OAuthCredentialMode;
+
   @ApiPropertyOptional({
     description: 'Bật hoặc tắt phương thức đăng nhập OAuth này',
     example: true,

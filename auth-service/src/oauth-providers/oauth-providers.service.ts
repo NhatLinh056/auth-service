@@ -6,7 +6,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
-import { OAuthProviderType, Role } from '../generated/prisma/enums.js';
+import { OAuthCredentialMode, OAuthProviderType, Role } from '../generated/prisma/enums.js';
 import type { JwtPayload } from '../common/strategies/jwt.strategy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateOAuthProviderDto } from './dto/update-oauth-provider.dto.js';
@@ -17,8 +17,11 @@ export interface SanitizedOAuthProvider {
   id: string;
   applicationId: string;
   provider: OAuthProviderType;
+  credentialMode: OAuthCredentialMode;
   name: string;
   isEnabled: boolean;
+  isConfigured?: boolean;
+  sharedAvailable?: boolean;
   clientId: string | null;
   clientSecret: string | null;
   callbackUrl: string | null;
@@ -71,22 +74,24 @@ export class OAuthProvidersService implements OnModuleInit {
 
   /**
    * Khởi tạo 2 provider mặc định cho 1 application cụ thể.
-   * Tự động bật (isEnabled: true) nếu platform có credentials toàn cục hợp lệ cho provider đó.
-   * Cấu hình của mỗi Application là độc lập hoàn toàn.
+   * App mới chọn SHARED khi tạo; việc bổ sung row còn thiếu cho app cũ giữ APP_CONFIGURED.
+   * Chỉ bật nếu nguồn credential đã chọn có đủ ID/Secret hợp lệ.
    */
-  async createDefaultProviders(applicationId: string, tx?: any) {
+  async createDefaultProviders(applicationId: string, tx?: any, mode: OAuthCredentialMode = OAuthCredentialMode.APP_CONFIGURED) {
     const db = tx || this.prisma;
     const defaults = [
       {
         provider: OAuthProviderType.GOOGLE,
         name: 'Google',
-        isEnabled: hasOAuthCredentials(this.getPlatformCredentials(OAuthProviderType.GOOGLE)),
+        isEnabled: mode === OAuthCredentialMode.SHARED && this.hasSharedCredentials(OAuthProviderType.GOOGLE),
+        credentialMode: mode,
         callbackUrl: getOAuthCallbackUrl(OAuthProviderType.GOOGLE),
       },
       {
         provider: OAuthProviderType.FACEBOOK,
         name: 'Facebook',
-        isEnabled: hasOAuthCredentials(this.getPlatformCredentials(OAuthProviderType.FACEBOOK)),
+        isEnabled: mode === OAuthCredentialMode.SHARED && this.hasSharedCredentials(OAuthProviderType.FACEBOOK),
+        credentialMode: mode,
         callbackUrl: getOAuthCallbackUrl(OAuthProviderType.FACEBOOK),
       },
     ];
@@ -108,11 +113,30 @@ export class OAuthProvidersService implements OnModuleInit {
             provider: d.provider,
             name: d.name,
             isEnabled: d.isEnabled,
+            credentialMode: d.credentialMode,
             callbackUrl: d.callbackUrl,
           },
         });
       }
     }
+  }
+
+  private sharedCredentials(provider: OAuthProviderType) {
+    const prefix = provider === OAuthProviderType.GOOGLE ? 'ACCOUNT_GOOGLE' : 'ACCOUNT_FACEBOOK';
+    return {
+      clientId: process.env[`${prefix}_CLIENT_ID`]?.trim() || null,
+      clientSecret: process.env[`${prefix}_CLIENT_SECRET`]?.trim() || null,
+    };
+  }
+
+  private hasSharedCredentials(provider: OAuthProviderType): boolean {
+    return hasOAuthCredentials(this.sharedCredentials(provider));
+  }
+
+  private hasSelectedCredentials(provider: { provider: OAuthProviderType; credentialMode?: OAuthCredentialMode; clientId: string | null; clientSecret: string | null }): boolean {
+    return (provider.credentialMode || OAuthCredentialMode.APP_CONFIGURED) === OAuthCredentialMode.SHARED
+      ? this.hasSharedCredentials(provider.provider)
+      : hasOAuthCredentials(provider);
   }
 
   /**
@@ -144,12 +168,13 @@ export class OAuthProvidersService implements OnModuleInit {
 
   /**
    * Chuẩn hóa dữ liệu provider trước khi trả kết quả ra ngoài API cho App Owner hoặc ADMIN.
-   * Trả về clientSecret để App Owner có thể xem lại và sao chép khi cấu hình.
+   * Không trả Client Secret cho frontend, kể cả credential được lưu theo app.
    */
   private sanitize(provider: {
     id: string;
     applicationId: string;
     provider: OAuthProviderType;
+    credentialMode?: OAuthCredentialMode;
     name: string;
     isEnabled: boolean;
     clientId: string | null;
@@ -158,16 +183,17 @@ export class OAuthProvidersService implements OnModuleInit {
     createdAt: Date;
     updatedAt: Date;
   }): SanitizedOAuthProvider {
-    const platformCreds = this.getPlatformCredentials(provider.provider);
     const hasCustom = hasOAuthCredentials(provider);
-    const hasPlatform = hasOAuthCredentials(platformCreds);
-    const hasCreds = hasCustom || hasPlatform;
+    const selectedReady = this.hasSelectedCredentials(provider);
 
     return {
       ...provider,
-      clientSecret: hasCustom ? (provider.clientSecret || null) : null,
+      credentialMode: provider.credentialMode || OAuthCredentialMode.APP_CONFIGURED,
+      clientSecret: null,
       clientId: hasCustom ? provider.clientId : null,
-      isEnabled: provider.isEnabled && hasCreds,
+      isEnabled: provider.isEnabled && selectedReady,
+      isConfigured: selectedReady,
+      sharedAvailable: this.hasSharedCredentials(provider.provider),
       callbackUrl: getOAuthCallbackUrl(provider.provider),
       hasSecret: Boolean(hasCustom && provider.clientSecret && provider.clientSecret.length > 0),
     };
@@ -252,6 +278,7 @@ export class OAuthProvidersService implements OnModuleInit {
     }
 
     const dataToUpdate: any = {};
+    if (dto.credentialMode !== undefined) dataToUpdate.credentialMode = dto.credentialMode;
     if (dto.isEnabled !== undefined) dataToUpdate.isEnabled = dto.isEnabled;
     if (dto.clientId !== undefined) dataToUpdate.clientId = dto.clientId.trim() || null;
 
@@ -259,12 +286,13 @@ export class OAuthProvidersService implements OnModuleInit {
       dataToUpdate.clientSecret = dto.clientSecret.trim();
     }
 
-    const platformCreds = this.getPlatformCredentials(provider);
     const merged = { ...existing, ...dataToUpdate };
-    const hasCreds = hasOAuthCredentials(merged) || hasOAuthCredentials(platformCreds);
+    const hasCreds = this.hasSelectedCredentials(merged);
 
     if ((dto.isEnabled ?? existing.isEnabled) && !hasCreds) {
-      throw new BadRequestException('Cần Client ID và Client Secret đầy đủ, không dùng giá trị mẫu, trước khi bật OAuth');
+      throw new BadRequestException(
+        'Phương thức đã chọn chưa có Client ID và Client Secret hợp lệ để bật OAuth',
+      );
     }
 
     const updated = await this.prisma.oAuthProvider.update({
@@ -307,13 +335,12 @@ export class OAuthProvidersService implements OnModuleInit {
       throw new NotFoundException(`Không tìm thấy cấu hình OAuth Provider: ${provider}`);
     }
 
-    const platformCreds = this.getPlatformCredentials(provider);
-    const hasCreds = hasOAuthCredentials(existing) || hasOAuthCredentials(platformCreds);
+    const hasCreds = this.hasSelectedCredentials(existing);
 
     const newStatus = !existing.isEnabled;
     if (newStatus && !hasCreds) {
       throw new BadRequestException(
-        `Không thể bật "${existing.name}" khi chưa cấu hình đầy đủ Client ID và Client Secret.`,
+        `Không thể bật "${existing.name}" khi ứng dụng chưa cấu hình đầy đủ Client ID và Client Secret riêng.`,
       );
     }
 
@@ -331,51 +358,6 @@ export class OAuthProvidersService implements OnModuleInit {
       `Trạng thái Provider ${provider} của Application ${applicationId} đã đổi sang: ${newStatus ? 'ENABLED' : 'DISABLED'}`,
     );
     return this.sanitize(updated);
-  }
-
-  /**
-   * Lấy thông tin credentials nền tảng (Platform-level fallback) từ biến môi trường của Auth Service.
-   * Tuyệt đối không ghép nối Client ID từ nguồn này với Client Secret từ nguồn khác.
-   * Ưu tiên bộ credentials chính (GOOGLE hoặc FACEBOOK); chỉ fallback sang ACCOUNT nếu cả cặp đều đầy đủ hợp lệ.
-   */
-  getPlatformCredentials(provider: OAuthProviderType): { clientId: string | null; clientSecret: string | null } {
-    if (provider === OAuthProviderType.GOOGLE) {
-      const primary = {
-        clientId: process.env.GOOGLE_CLIENT_ID?.trim() || null,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || null,
-      };
-      if (hasOAuthCredentials(primary)) {
-        return primary;
-      }
-      const account = {
-        clientId: process.env.ACCOUNT_GOOGLE_CLIENT_ID?.trim() || null,
-        clientSecret: process.env.ACCOUNT_GOOGLE_CLIENT_SECRET?.trim() || null,
-      };
-      if (hasOAuthCredentials(account)) {
-        return account;
-      }
-      return { clientId: null, clientSecret: null };
-    }
-
-    if (provider === OAuthProviderType.FACEBOOK) {
-      const primary = {
-        clientId: process.env.FACEBOOK_CLIENT_ID?.trim() || null,
-        clientSecret: process.env.FACEBOOK_CLIENT_SECRET?.trim() || null,
-      };
-      if (hasOAuthCredentials(primary)) {
-        return primary;
-      }
-      const account = {
-        clientId: process.env.ACCOUNT_FACEBOOK_CLIENT_ID?.trim() || null,
-        clientSecret: process.env.ACCOUNT_FACEBOOK_CLIENT_SECRET?.trim() || null,
-      };
-      if (hasOAuthCredentials(account)) {
-        return account;
-      }
-      return { clientId: null, clientSecret: null };
-    }
-
-    return { clientId: null, clientSecret: null };
   }
 
   /**
@@ -410,23 +392,16 @@ export class OAuthProvidersService implements OnModuleInit {
       throw new NotFoundException(`OAuth Provider ${provider} chưa được cấu hình cho ứng dụng "${app.name}".`);
     }
 
-    const platformCreds = this.getPlatformCredentials(provider);
-    const hasCustomCreds = hasOAuthCredentials(found);
-    const hasPlatformCreds = hasOAuthCredentials(platformCreds);
-
-    let clientId = found.clientId;
-    let clientSecret = found.clientSecret;
-
-    if (!hasCustomCreds && hasPlatformCreds) {
-      clientId = platformCreds.clientId;
-      clientSecret = platformCreds.clientSecret;
-    }
+    const mode = found.credentialMode || OAuthCredentialMode.APP_CONFIGURED;
+    const selected = mode === OAuthCredentialMode.SHARED ? this.sharedCredentials(provider) : found;
+    const hasSelectedCreds = hasOAuthCredentials(selected);
 
     return {
       ...found,
-      clientId,
-      clientSecret,
-      isEnabled: found.isEnabled,
+      clientId: hasSelectedCreds ? selected.clientId : null,
+      clientSecret: hasSelectedCreds ? selected.clientSecret : null,
+      isEnabled: found.isEnabled && hasSelectedCreds,
+      credentialMode: mode,
       application: app,
     };
   }
@@ -467,14 +442,10 @@ export class OAuthProvidersService implements OnModuleInit {
       });
     }
 
-    return list.map((p) => {
-      const platformCreds = this.getPlatformCredentials(p.provider);
-      const hasCreds = hasOAuthCredentials(p) || hasOAuthCredentials(platformCreds);
-      return {
-        provider: p.provider.toLowerCase(),
-        name: p.name,
-        enabled: p.isEnabled && hasCreds,
-      };
-    });
+    return list.map((p) => ({
+      provider: p.provider.toLowerCase(),
+      name: p.name,
+      enabled: p.isEnabled && this.hasSelectedCredentials(p),
+    }));
   }
 }

@@ -87,20 +87,26 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
 
   return (
     <div className="page-container page-container--narrow">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">{vi ? 'Doanh nghiệp của tôi' : 'My organization'}</h1>
+          <p className="page-subtitle">{vi ? 'Tạo doanh nghiệp hoặc xin gia nhập doanh nghiệp đã có.' : 'Create an organization or request to join one.'}</p>
+        </div>
+      </div>
       <div className="card-panel" id="scene6ActionPanelClean">
         <div className="panel-header">
           <div>
             <h2 className="panel-title">
-              {vi ? 'Tùy Chọn Khi Chưa Thuộc Doanh Nghiệp' : 'Options When Not In Organization'}
+              {vi ? 'Tham gia hoặc tạo doanh nghiệp' : 'Join or create an organization'}
             </h2>
             <p className="card-subtitle">
               {vi
-                ? 'Bạn có thể tự tạo doanh nghiệp mới hoặc nhập Tenant ID để gửi yêu cầu gia nhập.'
-                : 'You can create your own organization or enter a Tenant ID to request access.'}
+                ? 'Tạo doanh nghiệp của bạn, hoặc nhập mã do chủ doanh nghiệp cung cấp để xin gia nhập.'
+                : 'Create your own organization, or enter the code its owner gave you to request access.'}
             </p>
           </div>
           <span className="badge badge-secondary">
-            {vi ? 'CHƯA CÓ TENANT' : 'NO TENANT'}
+            {vi ? 'Chưa tham gia' : 'Not joined'}
           </span>
         </div>
 
@@ -113,12 +119,12 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
                   <IconBuilding size={22} />
                 </div>
                 <strong style={{ fontSize: 16, color: 'var(--text-main)', display: 'block', marginBottom: 8 }}>
-                  {vi ? 'Tạo Doanh Nghiệp Mới' : 'Create New Tenant'}
+                  {vi ? 'Tạo doanh nghiệp mới' : 'Create organization'}
                 </strong>
                 <p className="card-subtitle" style={{ marginBottom: 16 }}>
                   {vi
-                    ? 'Tạo doanh nghiệp của riêng bạn và tự động trở thành Chủ sở hữu (Tenant Owner) với toàn quyền quản trị thành viên.'
-                    : 'Establish your own organization and automatically become Tenant Owner with complete member management rights.'}
+                    ? 'Bạn sẽ là chủ sở hữu và có thể quản lý thành viên.'
+                    : 'You become its owner and can manage members.'}
                 </p>
               </div>
 
@@ -129,7 +135,7 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
                 id="btn-open-create-tenant-modal"
               >
                 <IconPlus size={14} />
-                <span>{vi ? 'Tạo Doanh Nghiệp' : 'Create Tenant'}</span>
+                <span>{vi ? 'Tạo doanh nghiệp' : 'Create organization'}</span>
               </button>
             </div>
 
@@ -141,16 +147,19 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
                     <IconKey size={22} />
                   </div>
                   <strong style={{ fontSize: 16, color: 'var(--text-main)', display: 'block', marginBottom: 8 }}>
-                    {vi ? 'Gia Nhập Theo Tenant ID' : 'Join by Tenant ID'}
+                    {vi ? 'Xin gia nhập doanh nghiệp' : 'Request to join'}
                   </strong>
                   <p className="card-subtitle" style={{ marginBottom: 16 }}>
                     {vi
-                      ? 'Nhập mã Tenant ID UUID do quản trị viên doanh nghiệp cung cấp để tra cứu thông tin và gửi yêu cầu gia nhập.'
-                      : 'Enter the UUID Tenant ID provided by your organization admin to verify and send a join request.'}
+                      ? 'Nhập Tenant ID do chủ doanh nghiệp cung cấp, kiểm tra tên rồi gửi yêu cầu.'
+                      : 'Enter the Tenant ID from the owner, check the name, then send your request.'}
                   </p>
                 </div>
 
                 {/* Input + Verify Button */}
+                <label className="form-label" htmlFor="input-lookup-tenant-id">
+                  {vi ? 'Tenant ID của doanh nghiệp' : 'Organization Tenant ID'}
+                </label>
                 <form onSubmit={handleVerifyId} className="inline-code-row" style={{ width: '100%', marginBottom: 12 }}>
                   <input
                     type="text"
@@ -170,7 +179,7 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
                     disabled={lookupLoading || applying || !tenantIdInput.trim()}
                     id="btn-verify-tenant-id"
                   >
-                    {lookupLoading ? (vi ? 'Đang tra…' : 'Checking…') : (vi ? 'Kiểm Tra' : 'Verify')}
+                    {lookupLoading ? (vi ? 'Đang tra…' : 'Checking…') : (vi ? 'Kiểm tra' : 'Check')}
                   </button>
                 </form>
 
@@ -186,7 +195,7 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
                   <div className="info-banner info-banner--success" style={{ flexDirection: 'column', gap: 4, marginBottom: 12 }}>
                     <div className="inline-code-row" style={{ fontWeight: 600, fontSize: 12 }}>
                       <IconCheck size={13} />
-                      <span>{vi ? 'TÌM THẤY DOANH NGHIỆP' : 'TENANT VERIFIED'}</span>
+                      <span>{vi ? 'Đã tìm thấy doanh nghiệp' : 'Organization found'}</span>
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>
                       {verifiedTenant.name}
@@ -218,7 +227,7 @@ export const NoTenantView: React.FC<NoTenantViewProps> = ({
               >
                 {applying
                   ? (vi ? 'Đang gửi yêu cầu…' : 'Submitting…')
-                  : (vi ? 'Xác Nhận Gửi Yêu Cầu Gia Nhập' : 'Confirm & Submit Join Request')}
+                  : (vi ? 'Gửi yêu cầu gia nhập' : 'Send join request')}
               </button>
             </div>
           </div>

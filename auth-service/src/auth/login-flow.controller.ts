@@ -52,15 +52,16 @@ export class LoginFlowController {
   @Post(':id/password')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Xác thực email/mật khẩu trong trang đăng nhập tập trung' })
+  @ApiOperation({ summary: 'Xác thực email/mật khẩu trong trang đăng nhập tập trung (trả redirectUrl chứa code/state)' })
   @ApiParam({ name: 'id', description: 'Flow ID' })
   password(@Param('id') id: string, @Body() dto: LoginDto) { return this.flows.password(id, dto.email, dto.password); }
 
   @Post(':id/session')
   @Auth()
-  @HttpCode(200)
+  @HttpCode(403)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Xác thực nhanh bằng phiên đăng nhập nền tảng (SSO Session)' })
+  @ApiOperation({ summary: 'Từ chối SSO bằng phiên nền tảng: mỗi ứng dụng khách yêu cầu xác thực lại độc lập' })
+  @ApiResponse({ status: 403, description: 'Bị từ chối: mỗi ứng dụng khách yêu cầu xác thực lại độc lập, không dùng SSO phiên Console' })
   @ApiParam({ name: 'id', description: 'Flow ID' })
   session(@Param('id') id: string, @CurrentUser() user: JwtPayload) { return this.flows.session(id, user.sub); }
 
