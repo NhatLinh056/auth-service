@@ -1,5 +1,11 @@
 # Verification — Feature 011
 
+## Quickstart callback hiển thị trên public (2026-12-14)
+
+- PASS tại máy: helper chọn callback đã đăng ký dùng HTTPS khi Auth Service chạy public; nếu ứng dụng chỉ có callback local thì trả URL ví dụ HTTPS và cờ `isExample`. Auth Service chạy local vẫn cho xem callback local tương ứng. Test mới kiểm tra cả ba trường hợp.
+- PASS tại máy: frontend build/lint sau khi cập nhật. URL callback Google/Meta dạng `<provider>` được bỏ khỏi checklist; chủ app xem callback chính xác ở Cài đặt đăng nhập khi dùng credential riêng.
+- NOT VERIFIED: server hiện còn tham chiếu asset `index-aTl9mlMl.js`; bản Quickstart mới cần tải JS/CSS và `index.html` build mới lên server rồi kiểm tra trình duyệt.
+
 ## Xác minh bản public sau khi Owner tải UI (2026-12-14)
 
 - PASS: `https://sso.toolhub.app/health` trả 200 với `database: connected`; HTML công khai tham chiếu `index-aTl9mlMl.js` và `index-DVZSTFFt.css`.

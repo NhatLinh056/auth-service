@@ -5,6 +5,7 @@ import { OAuthProviderType, Role } from '../generated/prisma/enums.js';
 import type { JwtPayload } from '../common/strategies/jwt.strategy.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OAuthProvidersService } from './oauth-providers.service.js';
+import { chooseGuideRedirectUri } from '../../frontend/src/components/features/quickstart/redirect-uri.js';
 
 describe('OAuthProvidersService', () => {
   let service: OAuthProvidersService;
@@ -569,9 +570,35 @@ describe('OAuthProvidersService', () => {
       expect(source).toContain('Compatibility only');
       expect(source).toContain('publicAppUrl: new URL(process.env.REDIRECT_URI!).origin');
       expect(source).toContain('AUTH_PUBLIC_URL');
-      expect(source).toContain('https://<app-ip-or-host>/auth/callback');
+      expect(source).toContain('chooseGuideRedirectUri');
       expect(source).toContain('Google/Facebook dùng cấu hình chung của Auth Service');
       expect(source).toContain('bạn không cần tự tạo Client ID/Secret');
+    });
+  });
+});
+
+describe('Quickstart callback guide', () => {
+  const local = 'http://localhost:3001/auth/callback';
+  const publicCallback = 'https://orders.example.com/auth/callback';
+
+  it('prefers the registered HTTPS callback when Auth Service is public', () => {
+    expect(chooseGuideRedirectUri([local, publicCallback], 'sso.toolhub.app')).toEqual({
+      uri: publicCallback,
+      isExample: false,
+    });
+  });
+
+  it('does not promote a local callback as the public integration example', () => {
+    expect(chooseGuideRedirectUri([local], 'sso.toolhub.app')).toEqual({
+      uri: 'https://your-app.example.com/auth/callback',
+      isExample: true,
+    });
+  });
+
+  it('uses the registered local callback when Auth Service runs locally', () => {
+    expect(chooseGuideRedirectUri([local], 'localhost')).toEqual({
+      uri: local,
+      isExample: false,
     });
   });
 });

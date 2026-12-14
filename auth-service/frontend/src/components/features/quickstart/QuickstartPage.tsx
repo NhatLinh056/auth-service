@@ -16,6 +16,7 @@ import {
   IconShield,
 } from '../../common/Icons';
 import './QuickstartPage.css';
+import { chooseGuideRedirectUri } from './redirect-uri';
 
 export interface QuickstartPageProps {
   applications: Application[];
@@ -153,10 +154,10 @@ export const QuickstartPage: React.FC<QuickstartPageProps> = ({
   };
 
   const authServiceOrigin = window.location.origin;
-  const appRedirectUri = selectedApp?.allowedRedirectUris?.find((uri) => {
-    try { return new URL(uri).pathname === '/auth/callback'; }
-    catch { return false; }
-  }) || 'https://<app-ip-or-host>/auth/callback';
+  const { uri: appRedirectUri, isExample: redirectIsExample } = chooseGuideRedirectUri(
+    selectedApp?.allowedRedirectUris,
+    window.location.hostname,
+  );
 
   const sdkInstallCmd = `npm install dotenv ${authServiceOrigin}/sdk/auth-service-client-1.1.0.tgz`;
   const sdkInstallLocal = 'npm install dotenv ./auth-service-client-1.1.0.tgz';
@@ -425,20 +426,26 @@ export class AppController {
           </div>
           <ul className="quickstart-checklist">
             <li>
-              {lang === 'vi'
-                ? 'Trong Cài đặt, thêm URL này vào danh sách URL quay về được phép. Giá trị phải khớp với REDIRECT_URI trong backend: '
-                : 'In Settings, add this to allowed return URLs. It must match REDIRECT_URI in your backend: '}
+              {redirectIsExample
+                ? (lang === 'vi'
+                  ? 'Ví dụ URL quay về cho ứng dụng public: '
+                  : 'Example return URL for a public app: ')
+                : (lang === 'vi'
+                  ? 'URL quay về đã khai báo cho ứng dụng này: '
+                  : 'Return URL registered for this app: ')}
               <code className="quickstart-inline-code">{appRedirectUri}</code>
-              {lang === 'vi'
-                ? '. Khi đổi địa chỉ ứng dụng, cập nhật cả hai nơi.'
-                : '. Update both places if your app address changes.'}
+              {redirectIsExample
+                ? (lang === 'vi'
+                  ? '. Thay bằng URL HTTPS thực tế, thêm URL đó trong Cài đặt và đặt cùng giá trị cho REDIRECT_URI ở backend.'
+                  : '. Replace it with your real HTTPS callback, add it in Settings, and use the same value for REDIRECT_URI in your backend.')
+                : (lang === 'vi'
+                  ? '. REDIRECT_URI trong backend phải khớp chính xác URL này.'
+                  : '. REDIRECT_URI in your backend must match this URL exactly.')}
             </li>
             <li>
               {lang === 'vi'
-                ? 'Google/Facebook dùng cấu hình chung của Auth Service khi đã sẵn sàng; bạn không cần tự tạo Client ID/Secret. Chỉ khi chọn credential riêng cho app mới cần khai báo callback '
-                : 'Google/Facebook use Auth Service credentials when ready; you do not need your own Client ID/Secret. Only app-specific credentials require registering '}
-              <code className="quickstart-inline-code">{`${authServiceOrigin}/auth/oauth/<provider>/callback`}</code>
-              {lang === 'vi' ? ' tại provider.' : ' in the provider console.'}
+                ? 'Google/Facebook dùng cấu hình chung của Auth Service khi đã sẵn sàng; bạn không cần tự tạo Client ID/Secret. Nếu dùng credential riêng, mở Cài đặt đăng nhập để lấy callback chính xác cho từng nhà cung cấp.'
+                : 'Google/Facebook can use Auth Service credentials; you do not need your own Client ID/Secret. If you use your own credentials, open Sign-in settings for each provider’s exact callback URL.'}
             </li>
             <li>
               {lang === 'vi'

@@ -9,3 +9,4 @@
 - [x] T007 [External gate] TOOLHUB đã cấp `https://sso.toolhub.app/` qua Nginx tới cổng 2410; Owner kiểm tra `/health` và database public, Codex kiểm tra lại HTTPS/asset/SDK sau khi tải UI.
 - [x] T008 [UI] Làm rõ lựa chọn cấu hình Google/Facebook dùng chung hoặc riêng, phân biệt AppID/AppToken với Client ID/Secret và hai loại callback; bỏ hướng dẫn localhost đã cũ ở Quickstart. Build và lint frontend.
 - [x] T009 [UI] Rà toàn bộ trang React đang dùng và giao diện Demo Service; thống nhất tên chức năng, tiêu đề, lời hướng dẫn, trạng thái trống/lỗi, nhãn điều hướng VI/EN; kiểm tra build/lint và ghi rõ phần chưa thử trực quan.
+- [x] T010 [UI] Trên Quickstart public, ưu tiên callback HTTPS của ứng dụng; không dùng callback localhost của Demo làm ví dụ cho app mới. Ghi rõ URL ví dụ và dẫn chủ app tới Cài đặt đăng nhập để lấy callback Google/Meta riêng.

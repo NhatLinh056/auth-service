@@ -433,7 +433,7 @@
   background: var(--bg-surface-subtle);
   border: 1px solid var(--border-subtle);
   color: var(--text-main);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* Code Snippet Area */
