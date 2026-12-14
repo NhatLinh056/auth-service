@@ -26,6 +26,23 @@ npx prisma migrate deploy --config prisma7.config.ts
 npm run start:dev
 ```
 
+## Triển khai trên server
+
+Auth Service đang chạy sau Nginx tại `https://sso.toolhub.app/`; cổng Node nội bộ là `2410`. Giữ `.env` thật trên server, không tải lên GitHub. Dùng Node.js 24.x, PostgreSQL và một process PM2 fork.
+
+```sh
+cd ~/auth-service
+npm ci --include=dev
+./node_modules/.bin/prisma generate --config prisma7.config.ts
+./node_modules/.bin/prisma migrate status --config prisma7.config.ts
+npm run build
+pm2 start ecosystem.config.cjs --only auth-service
+curl -fsS http://127.0.0.1:2410/health
+curl -fsS https://sso.toolhub.app/health
+```
+
+Chỉ chạy `prisma migrate deploy --config prisma7.config.ts` khi đã xem migration còn chờ và sao lưu database. Không chạy `seed`, `migrate dev` hoặc `db push` trên database public. Nếu sửa frontend, chạy `npm --prefix frontend run build`, tải asset mới vào `public/assets/` trước rồi tải `public/index.html` cuối cùng; không cần restart PM2 chỉ vì đổi file tĩnh.
+
 ## Nguyên tắc Kiến trúc & Bảo mật Cốt lõi
 
 - **Mô hình Danh tính Độc lập:** `User` là thực thể định danh trung tâm toàn hệ sinh thái; `AppUser` là thành viên riêng trong từng ứng dụng khách. Quyền của Chủ ứng dụng (`isAppOwner`) và Chủ doanh nghiệp (`isTenantOwner`) tách rời tuyệt đối.
@@ -114,7 +131,7 @@ npm run start:dev
 
 - **Build Frontend Console:** Mã nguồn React nằm tại `frontend/`. Chạy `npm --prefix frontend run build`; Vite ghi trực tiếp `index.html` và asset vào `public/`. Khi cập nhật file tĩnh trên server, tải asset mới trước rồi tải `public/index.html` cuối cùng. Không cần khởi động lại PM2 chỉ vì thay file tĩnh.
 - **In-Memory State:** Yêu cầu đăng nhập, PKCE state và mã tạm lưu trong bộ nhớ tiến trình (TTL 60s - 300s, tối đa 5 lần thử).
-- **Vận hành:** Chạy một process fork bằng [ecosystem.config.cjs](ecosystem.config.cjs); kiểm tra `pm2 status`, log và `https://sso.toolhub.app/health` sau mỗi lần cập nhật backend. Không chạy seed hoặc migration phát triển trên database public. Quy trình đầy đủ ở [deploy.md](../specs/011-public-readiness-ui/deploy.md).
+- **Vận hành:** Chạy một process fork bằng [ecosystem.config.cjs](ecosystem.config.cjs); kiểm tra `pm2 status`, log và `https://sso.toolhub.app/health` sau mỗi lần cập nhật backend. Không chạy seed hoặc migration phát triển trên database public. Xem [Triển khai trên server](#triển-khai-trên-server).
 
 ---
 
@@ -122,7 +139,7 @@ npm run start:dev
 
 Dành cho bất kỳ backend nào (NestJS, FastAPI, Spring Boot, Go, Express, NextJS, Python, Java, v.v.) muốn sử dụng Auth Service để đăng nhập và bảo vệ API mà không dùng SDK Node.js.
 
-> **Nếu ứng dụng của bạn viết bằng NestJS:** Bạn nên sử dụng gói SDK client chính thức (`auth-service-client` v1.1.0) qua **NestJS Adapter** (`auth-service-client/nest`) gồm `AuthModule`, `AuthGuard`, `@CurrentUser()` cùng controller tự động quản lý đăng nhập tập trung (`GET /auth/login` -> `POST /auth/flows` -> `ClientSignIn`, yêu cầu xác thực lại tường minh trên từng ứng dụng và không SSO bằng phiên Console), direct OAuth cũ, callback và logout. SDK tự động quản lý PKCE/state và xác thực token fail closed. Xem chi tiết tại [auth-client/README.md](../auth-client/README.md), [quickstart.md](../specs/004-integrate-app-sdk/quickstart.md) và giao diện Developer Console (`/console/quickstart`).
+> **Nếu ứng dụng của bạn viết bằng NestJS:** Bạn nên sử dụng gói SDK client chính thức (`auth-service-client` v1.1.0) qua **NestJS Adapter** (`auth-service-client/nest`) gồm `AuthModule`, `AuthGuard`, `@CurrentUser()` cùng controller tự động quản lý đăng nhập tập trung (`GET /auth/login` -> `POST /auth/flows` -> `ClientSignIn`, yêu cầu xác thực lại tường minh trên từng ứng dụng và không SSO bằng phiên Console), direct OAuth cũ, callback và logout. SDK tự động quản lý PKCE/state và xác thực token fail closed. Xem [README SDK](../auth-client/README.md) và mục **Tích hợp** trong Developer Console (`/console/quickstart`).
 >
 > **Phân biệt credential:** `AppID`/`AppToken` xác thực backend ứng dụng khách với Auth Service. `ACCOUNT_GOOGLE_*` và `ACCOUNT_FACEBOOK_*` là credential của chính Auth Service, dùng cho Console và ứng dụng chọn `SHARED`; secret chỉ ở backend Auth Service. Ứng dụng chọn `APP_CONFIGURED` có thể nhập credential riêng qua `PATCH /applications/:id/auth-methods/:provider`. Chức năng tự tạo Google/Meta OAuth client chưa được triển khai.
 
@@ -221,7 +238,7 @@ Phản hồi 200:
 ```
 Nếu mã trả về là 401 hoặc 403, hoặc token `appId` khác `X-App-Id`, backend từ chối truy cập ngay lập tức.
 
-Xem đặc tả chi tiết tại: [auth-integration.md](../specs/004-integrate-app-sdk/contracts/auth-integration.md).
+Ứng dụng NestJS nên dùng [SDK](../auth-client/README.md); phần REST ở trên dành cho backend tự tích hợp khi không dùng SDK.
 ### OAuth credentials for Console and client applications
 
 `ACCOUNT_GOOGLE_CLIENT_ID`/`ACCOUNT_GOOGLE_CLIENT_SECRET` and `ACCOUNT_FACEBOOK_CLIENT_ID`/`ACCOUNT_FACEBOOK_CLIENT_SECRET` are server-only Auth Service credentials. They serve Console login and client applications set to `SHARED`. Register **both** `${AUTH_PUBLIC_URL}/auth/platform/oauth/{provider}/callback` and `${AUTH_PUBLIC_URL}/auth/oauth/{provider}/callback` with the corresponding Google/Meta client. Provider branding comes from the selected Google project or Meta app, so app owners do not need their own project for shared login.

@@ -100,6 +100,5 @@ auth-service/scripts/
 scratch*
 **/scratch*
 
-# Feature 006 Spec Kit artifacts (durable exception; local .git/info/exclude still takes precedence in this clone)
-!specs/006-central-login-provider-provisioning/
-!specs/006-central-login-provider-provisioning/**
+# Local Spec Kit planning artifacts
+specs/
